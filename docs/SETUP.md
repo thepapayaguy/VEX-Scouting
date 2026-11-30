@@ -24,7 +24,9 @@ You need a Google account. Firebase is free for the amount of data we use.
    rules_version = '2';
    service cloud.firestore {
      match /databases/{database}/documents {
-       match /squads/{code}/{document=**} {
+       // Only documents inside a squad's collections (entries, state, plans, photos).
+       // There is no rule for /squads itself, so nobody can list the squad codes.
+       match /squads/{code}/{collection}/{doc} {
          allow read, write: if request.auth != null;
        }
      }
@@ -56,7 +58,10 @@ python3 tools/import_notebook.py --json FILE
 python3 tools/import_notebook.py --doc-id DOC_ID --api-key KEY
 ```
 
-Use `--json` with an exported copy of the notebook, or `--doc-id` and `--api-key` to read the Google Doc directly. Then commit `data/teams.json` and bump `VERSION` in `sw.js`.
+`--json` expects the Google Docs API format (`documents.get` with `includeTabsContent=true`), not a File > Download export. Two ways to get it:
+
+- Ask a Claude session that has the Google Docs connector to read the notebook and save the result as JSON, then run `--json` on that file.
+- Use `--doc-id` with a Google Cloud API key that has the Docs API enabled. This only works if the doc is shared as "Anyone with the link can view"; if Google returns 403, use the first option. Then commit `data/teams.json` and bump `VERSION` in `sw.js`.
 
 Our own play-style ratings, risks and flags live in `data/overrides.json` (see its `_readme`). The importer never changes that file.
 

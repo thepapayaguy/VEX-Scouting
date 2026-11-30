@@ -3,6 +3,7 @@
  "us": "69153C",
  "teams": {
   "69153C": {"name": "Braced", "region": "SA", "rating": null, "nationals": true, "us": true,
+             "avg": 61, "high": 123, "avgNote": "SA States quals (8 matches), before the post-States rebuild",
              "skills": {"total": 98, "driver": 50, "prog": 48}, "practiceSkills": 106,
              "finish": "Tournament Finalists at SA States", "awards": "Innovate (SA States), TC (St John's)",
              "play": {"stack": 3, "toggle": 2, "park": true},

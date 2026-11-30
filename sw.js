@@ -2,7 +2,7 @@
 // team data is fetched fresh when online and falls back to the cache offline.
 // Firebase and RobotEvents requests are never cached.
 // Bump VERSION whenever you change a file, so phones pick up the new copy.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `scout-shell-${VERSION}`;
 const DATA = `scout-data-${VERSION}`;
 const FONTS = `scout-fonts-${VERSION}`;
