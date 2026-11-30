@@ -24,14 +24,21 @@ async function api(path) {
 export function cacheSet(k, v) { try { localStorage.setItem(CACHE + k, JSON.stringify({ at: Date.now(), v })); } catch (e) { /* ignore */ } }
 export function cacheGet(k) { try { return JSON.parse(localStorage.getItem(CACHE + k)); } catch (e) { return null; } }
 
-// Events matching a name. Falls back to a SKU lookup if the name search finds nothing.
-export async function searchEvents(name) {
+// Events matching a name. The API cannot filter by name, so search our own team's
+// events (every event we are registered for), newest first. A SKU works too.
+export async function searchEvents(name, ourNumber = '69153C') {
   const q = name.trim();
-  if (!q) return [];
-  let res = await api('/events?name=' + encodeURIComponent(q) + '&per_page=10');
-  let list = res.data || [];
-  if (!list.length && /^RE-/i.test(q)) list = (await api('/events?sku%5B%5D=' + encodeURIComponent(q.toUpperCase()))).data || [];
-  return list.map(e => ({ id: e.id, sku: e.sku, name: e.name, start: e.start, city: e.location?.city }));
+  if (/^RE-|^VE-/i.test(q)) {
+    const e = await getEvent(q);
+    return [{ id: e.id, sku: e.sku, name: e.name, start: e.start, city: e.city }];
+  }
+  const id = await ourTeamId(ourNumber);
+  const res = await api(`/teams/${id}/events?per_page=100`);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return (res.data || [])
+    .filter(e => words.every(w => (e.name + ' ' + e.sku).toLowerCase().includes(w)))
+    .sort((a, b) => (b.start || '').localeCompare(a.start || ''))
+    .map(e => ({ id: e.id, sku: e.sku, name: e.name, start: e.start, city: e.location?.city }));
 }
 
 // One event by SKU: its id and divisions.
@@ -39,7 +46,7 @@ export async function getEvent(sku) {
   const res = await api('/events?sku%5B%5D=' + encodeURIComponent(sku.trim().toUpperCase()));
   const e = (res.data || [])[0];
   if (!e) throw new Error('No event found with SKU ' + sku + '.');
-  return { id: e.id, sku: e.sku, name: e.name, divisions: (e.divisions || []).map(d => ({ id: d.id, name: d.name })) };
+  return { id: e.id, sku: e.sku, name: e.name, start: e.start, city: e.location?.city, divisions: (e.divisions || []).map(d => ({ id: d.id, name: d.name })) };
 }
 
 // A team's VEX Events id from its number (matches filter on id, not number).

@@ -118,7 +118,8 @@ export function toCSV() {
 }
 
 // ---------------- settings ----------------
-const DEFAULTS = { theme: 'system', syncCode: '', scout: '', event: 'Nationals 2026', reKey: '', reSku: '', reEventId: null, reDivisions: [], reEventName: '', ourTeam: '' };
+const DEFAULTS = { theme: 'system', syncCode: '', scout: '', event: 'Nationals 2026', reKey: '', reSku: 'RE-V5RC-26-4589', // 2026 Australian Nationals (MS)
+   reEventId: null, reDivisions: [], reEventName: '', ourTeam: '' };
 let settings = { ...DEFAULTS, ...read(KEY.settings, {}) };
 export const getSettings = () => settings;
 export function setSettings(patch) {

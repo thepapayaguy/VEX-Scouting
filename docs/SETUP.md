@@ -82,21 +82,14 @@ If the pill says **Sync error**, open **More** to read the message:
 - "Firebase rules refused the request": the rules weren't published. Redo step 3.
 - "Could not reach Firebase" while you have signal: the database probably hasn't been created. Redo step 2.
 
-## Step 7. Link the VEX Events match schedule (5 min, strategist's phone)
+## Step 7. Link the VEX Events match schedule (2 min, strategist's phone)
 
-This lists our Nationals matches on the Match page so the strategist can tap one to plan it. Without it, you type the four teams in by hand.
+This lists our Nationals matches on the Match page so the strategist can tap one to plan it. Without it, you type the four teams in by hand. Tested against the live API on 30 Nov 2026.
 
-1. Get an API key.
-   - If anyone has an old RobotEvents API key, try it first. VEX moved the API from robotevents.com to events.vex.com with the same endpoints.
-   - Otherwise sign in at <https://events.vex.com> and look for API access at <https://events.vex.com/api/v2>.
-2. In the app, go to **More → VEX Events** and paste the key. It stays on that phone only, so never post it in a chat or commit it.
-3. Find the Nationals event:
-   - search by name, or
-   - paste the event code (`RE-V5RC-26-xxxx`) from our registration on events.vex.com.
-
-   Tap the event.
-4. Check the team number is `69153C`.
-5. Open **Match**. Our matches should be listed at the top.
+1. In the app, go to **More → VEX Events** and paste your API key from events.vex.com. It stays on that phone only, so never post it in a chat or commit it.
+2. The event code is already filled in: `RE-V5RC-26-4589` (2026 Australian Nationals, Middle School). Tap **Look up event**. You can also type `national` in the search box, which searches the events our team is registered for.
+3. Check the team number is `69153C`.
+4. Open **Match**. The schedule usually appears on the event day, once qualification matches are published. Until then the list is empty, and that's expected.
 
 If it says the key was rejected, the key is wrong or expired. If it can't reach VEX Events, check your signal. The last list is saved for when there's no signal.
 
