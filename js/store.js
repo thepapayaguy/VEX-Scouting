@@ -10,6 +10,7 @@ const KEY = {
   settings: 'scout69153C.settings',
   picklist: 'scout69153C.picklist',
   plans: 'scout69153C.plans',
+  hidden: 'scout69153C.hiddenBundled',
 };
 
 // ---- tiny event emitter ----
@@ -44,9 +45,26 @@ export function addEntry(doc) {
 }
 
 export function deleteEntry(id) {
-  entries = entries.filter(e => e.id !== id);
+  const e = entries.find(x => x.id === id);
+  entries = entries.filter(x => x.id !== id);
   write(KEY.entries, entries);
+  // Sheets bundled with the app (data/video-sheets.json) come back on every load,
+  // so remember that this phone deleted one and skip it from then on.
+  if (e?.source === 'video') { hidden.add(id); write(KEY.hidden, [...hidden]); emit('entries'); return; }
   emit('entries'); emit('local:entryDelete', id);
+}
+
+// ---- sheets bundled with the app ----
+// data/video-sheets.json holds sheets filled in from match videos. They are merged in
+// like synced sheets (no sync traffic), corrected copies replace older ones, and any
+// that this phone deleted stay hidden.
+let hidden = new Set(read(KEY.hidden, []));
+export function mergeBundled(list) {
+  const keep = (Array.isArray(list) ? list : []).filter(e => e && e.id && !hidden.has(e.id)).map(e => ({ ...e, source: 'video' }));
+  const ids = new Set(keep.map(e => e.id));
+  // Drop bundled sheets that were removed from the file.
+  const gone = entries.filter(e => e.source === 'video' && !ids.has(e.id)).map(e => e.id);
+  mergeRemoteEntries(keep, gone);
 }
 
 // Remote sheets arrive here. Add new ids, replace changed ones, remove deleted ones.

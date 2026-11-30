@@ -52,7 +52,7 @@ export function render(root, args) {
           <span class="mono small">${e.score}/100 · A${e.parts?.auto ?? 0} S${e.parts?.sc ?? 0} T${e.parts?.tog ?? 0} E${e.parts?.end ?? 0}${e.parts?.pen ? ' −' + e.parts.pen : ''}</span></div>
         <div class="muted small">${esc(sheetDetails(e))}</div>
         ${e.notes ? `<p>${esc(e.notes)}</p>` : ''}
-        <div class="sheet-foot"><span class="muted small">${esc(e.scout || 'Unknown scout')}${e.at ? ' · ' + shortDate(e.at) : ''}</span>
+        <div class="sheet-foot"><span class="muted small">${esc(e.scout || 'Unknown scout')}${e.at ? ' · ' + shortDate(e.at) : ''}${e.video ? ` · <a href="${esc(e.video)}" target="_blank" rel="noopener">Watch</a>` : ''}</span>
           ${pendingDelete === e.id ? `<span><button class="btn sm primary" data-del="${esc(e.id)}">Delete sheet</button> <button class="btn sm" data-keep>Keep</button></span>` : `<button class="btn sm ghost" data-ask="${esc(e.id)}" aria-label="Delete this sheet">${icon('trash', 16)} Delete</button>`}</div>
       </li>`).join('')}</ul></section>`;
   }

@@ -2,6 +2,7 @@
 // data/overrides.json is edited by hand (our own team, play style, risks, photos).
 // load() merges the two by team number so the rest of the app sees one list.
 import { median, normTeam } from './util.js';
+import { mergeBundled } from './store.js';
 
 export const RATING_LABEL = { competitor: 'Competitor', good: 'Good', mid: 'Mid', bad: 'Weak', poor: 'Poor' };
 export const RATING_RANK = { competitor: 5, good: 4, mid: 3, bad: 2, poor: 1 }; // 5-step meter
@@ -50,6 +51,9 @@ async function load() {
 
 // Resolves when the data is merged. Views await this before drawing.
 export const ready = load().catch(err => { console.error('Could not load team data', err); return []; });
+
+// Sheets filled in from match videos ship with the app (see docs/VIDEO-SCOUTING.md).
+getJSON('data/video-sheets.json').then(d => mergeBundled(d.sheets)).catch(() => { /* file optional */ });
 
 export const us = () => teams.find(t => t.us) || null;
 export const atNationals = () => teams.filter(t => t.nationals !== false);

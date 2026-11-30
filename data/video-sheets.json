@@ -1,0 +1,4 @@
+{
+ "_readme": "Scouting sheets filled in from match videos. Same fields as a sheet saved in the app, plus source 'video' and a 'video' link (with timestamp) so anyone can check the call. Scout is 'Video (Claude)' for sheets made from footage by Claude. Every phone loads this file; deleting a sheet on a phone hides it there only. Leave fields null when the footage does not show them.",
+ "sheets": []
+}
