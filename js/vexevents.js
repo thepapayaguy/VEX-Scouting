@@ -1,23 +1,23 @@
-// RobotEvents API v2 client. Needs a personal API key (More page). Responses are
+// VEX Events API v2 client. Needs a personal API key (More page). Responses are
 // cached in localStorage so the match list still shows with no signal.
 import { getSettings } from './store.js';
 
-const BASE = 'https://www.robotevents.com/api/v2';
+const BASE = 'https://events.vex.com/api/v2';
 const CACHE = 'scout69153C.re.';
 
 // Fetch JSON with the bearer key; turn failures into messages a student can act on.
 async function api(path) {
   const key = getSettings().reKey;
-  if (!key) throw new Error('Add your RobotEvents API key on the More page.');
+  if (!key) throw new Error('Add your VEX Events API key on the More page.');
   let res;
   try {
     res = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' } });
   } catch (e) {
-    throw new Error('Could not reach RobotEvents. Check your signal and try again.');
+    throw new Error('Could not reach VEX Events. Check your signal and try again.');
   }
-  if (res.status === 401 || res.status === 403) throw new Error('RobotEvents rejected the API key. Check it on the More page.');
-  if (res.status === 429) throw new Error('RobotEvents says too many requests. Wait a minute and try again.');
-  if (!res.ok) throw new Error('RobotEvents returned an error (' + res.status + ').');
+  if (res.status === 401 || res.status === 403) throw new Error('VEX Events rejected the API key. Check it on the More page.');
+  if (res.status === 429) throw new Error('VEX Events says too many requests. Wait a minute and try again.');
+  if (!res.ok) throw new Error('VEX Events returned an error (' + res.status + ').');
   return res.json();
 }
 
@@ -42,11 +42,11 @@ export async function getEvent(sku) {
   return { id: e.id, sku: e.sku, name: e.name, divisions: (e.divisions || []).map(d => ({ id: d.id, name: d.name })) };
 }
 
-// A team's RobotEvents id from its number (matches filter on id, not number).
+// A team's VEX Events id from its number (matches filter on id, not number).
 export async function findTeam(number) {
   const res = await api('/teams?number%5B%5D=' + encodeURIComponent(number) + '&program%5B%5D=1');
   const t = (res.data || [])[0] || (await api('/teams?number%5B%5D=' + encodeURIComponent(number))).data?.[0];
-  if (!t) throw new Error('RobotEvents has no team ' + number + '.');
+  if (!t) throw new Error('VEX Events has no team ' + number + '.');
   return { id: t.id, number: t.number, name: t.team_name };
 }
 
@@ -77,7 +77,7 @@ export async function ourMatches(eventId, divisionId, teamId) {
   }
 }
 
-// Our team's RobotEvents id, remembered so we only look it up once.
+// Our team's VEX Events id, remembered so we only look it up once.
 export async function ourTeamId(number) {
   const c = cacheGet('team.' + number);
   if (c?.v) return c.v;

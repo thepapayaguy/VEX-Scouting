@@ -1,6 +1,6 @@
 # Setting up the scouting app
 
-The app works with no setup at all: sheets are saved on each phone. Follow the steps below to share data between phones (Firebase), list our matches (RobotEvents), refresh the notebook data and add robot photos.
+The app works with no setup at all: sheets are saved on each phone. Follow the steps below to share data between phones (Firebase), list our matches (VEX Events), refresh the notebook data and add robot photos.
 
 ## 1. Sync between phones with Firebase
 
@@ -40,10 +40,10 @@ Data layout: `squads/{code}/entries/{id}` (sheets), `state/picklist`, `plans/{ke
 
 If the pill says "Sync error", hover or open **More** to see the reason. The usual causes are Anonymous sign-in not enabled, or the rules not published.
 
-## 2. RobotEvents match list
+## 2. VEX Events match list
 
-1. Request an API key at <https://www.robotevents.com/api/v2> (sign in, then request access). It is free.
-2. In the app open **More > RobotEvents**. Paste the key (it is stored only on that phone).
+1. Get an API key: sign in at <https://events.vex.com> and open <https://events.vex.com/api/v2>, where the API access page used to be on RobotEvents. It is free. VEX moved the API from robotevents.com to events.vex.com, so if you already have an old RobotEvents key, try that first.
+2. In the app open **More > VEX Events**. Paste the key (it is stored only on that phone).
 3. Enter the event SKU (looks like `RE-V5RC-26-1234`) and tap **Look up event**, or search by name and tap the event.
 4. Open **Match**. Our matches appear at the top. Tap one to fill in the planner. The last list is kept for offline use.
 
