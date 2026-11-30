@@ -1,81 +1,154 @@
 # Setting up the scouting app
 
-The app works with no setup at all: sheets are saved on each phone. Follow the steps below to share data between phones (Firebase), list our matches (RobotEvents), refresh the notebook data and add robot photos.
+Live app: <https://thepapayaguy.github.io/VEX-Scouting/>
 
-## 1. Sync between phones with Firebase
+The app works straight away with no setup. Sheets save on each phone, and the Teams, Match and Picks pages use the notebook data. The steps below add the extras. Do them in order and tick them off.
 
-You need a Google account. Firebase is free for the amount of data we use.
+**Already done:** the code is merged, the Firebase project `c-vex-scouting` exists, and its config is in `js/firebase-config.js`. Our season average (61, from SA States quals) is set in `data/overrides.json`.
 
-1. Go to <https://console.firebase.google.com> and choose **Add project**. Name it something like `braced-scouting`. You can turn Google Analytics off.
-2. In the project, click the web icon (`</>`) to **add a web app**. Name it `scouting`. Skip Firebase Hosting (the app is on GitHub Pages).
-3. Firebase shows a `firebaseConfig` block. Copy it.
-4. Open `js/firebase-config.js` and replace `export const firebaseConfig = null;` with:
-   ```js
-   export const firebaseConfig = {
-     apiKey: '...', authDomain: '...', projectId: '...',
-     storageBucket: '...', messagingSenderId: '...', appId: '...',
-   };
-   ```
-   (These values identify the project; they are not passwords. The rules in step 7 are what protect the data.)
-5. In the console go to **Build > Authentication > Get started > Sign-in method** and enable **Anonymous**.
-6. Go to **Build > Firestore Database > Create database**. Pick a location near you (for example `australia-southeast1`) and start in **production mode**.
-7. Open the **Rules** tab, replace everything with the rules below, and **Publish**:
-   ```
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       // Only documents inside a squad's collections (entries, state, plans, photos).
-       // There is no rule for /squads itself, so nobody can list the squad codes.
-       match /squads/{code}/{collection}/{doc} {
-         allow read, write: if request.auth != null;
-       }
-     }
-   }
-   ```
-   This lets any signed-in (anonymous) phone read and write under `squads/<sync code>`. Nobody can list all squads, so the **sync code is the secret**: use something long and hard to guess, for example `braced-nationals-7k3q`, and share it only with the team.
-8. Commit `js/firebase-config.js`, and bump `VERSION` in `sw.js` so phones fetch the new files.
-9. On each phone open **More > Sync**, type the same sync code and tap **Sync now**. The pill at the top changes from "Sync off" to "Synced".
+---
 
-Data layout: `squads/{code}/entries/{id}` (sheets), `state/picklist`, `plans/{key}`, `photos/{team}`.
+## Step 1. Turn on anonymous sign-in (2 min)
 
-If the pill says "Sync error", hover or open **More** to see the reason. The usual causes are Anonymous sign-in not enabled, or the rules not published.
+This lets phones connect to the database without anyone making an account.
 
-## 2. RobotEvents match list
+1. Open <https://console.firebase.google.com/project/c-vex-scouting/authentication/providers>.
+2. If you see **Get started**, click it.
+3. In the list of sign-in providers, click **Anonymous**, switch it to **Enable**, and click **Save**.
 
-1. Request an API key at <https://www.robotevents.com/api/v2> (sign in, then request access). It is free.
-2. In the app open **More > RobotEvents**. Paste the key (it is stored only on that phone).
-3. Enter the event SKU (looks like `RE-V5RC-26-1234`) and tap **Look up event**, or search by name and tap the event.
-4. Open **Match**. Our matches appear at the top. Tap one to fill in the planner. The last list is kept for offline use.
+Leave every other provider off.
 
-Keys are per person. Each scout who wants the list needs to enter a key.
+## Step 2. Create the database (3 min)
 
-## 3. Refreshing the notebook data
+1. Open <https://console.firebase.google.com/project/c-vex-scouting/firestore>.
+2. Click **Create database**.
+3. If it asks for an edition, choose **Standard**.
+4. Location: choose **australia-southeast1 (Sydney)**. This can't be changed later.
+5. Mode: choose **Production mode**. Test mode would open the database to anyone for 30 days, then lock it, possibly during Nationals.
+6. Click **Create** and wait about a minute.
 
-`data/teams.json` is generated from the engineering notebook. From the repo folder:
+## Step 3. Publish the security rules (2 min)
+
+1. On the same Firestore page, open the **Rules** tab.
+2. Delete everything in the editor and paste this:
 
 ```
-python3 tools/import_notebook.py --json FILE
-python3 tools/import_notebook.py --doc-id DOC_ID --api-key KEY
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only documents inside a squad's collections (entries, state, plans, photos).
+    // There is no rule for /squads itself, so nobody can list the squad codes.
+    match /squads/{code}/{collection}/{doc} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
 ```
 
-`--json` expects the Google Docs API format (`documents.get` with `includeTabsContent=true`), not a File > Download export. Two ways to get it:
+3. Click **Publish**.
 
-- Ask a Claude session that has the Google Docs connector to read the notebook and save the result as JSON, then run `--json` on that file.
-- Use `--doc-id` with a Google Cloud API key that has the Docs API enabled. This only works if the doc is shared as "Anyone with the link can view"; if Google returns 403, use the first option. Then commit `data/teams.json` and bump `VERSION` in `sw.js`.
+What the rules mean:
+- `request.auth != null` lets in only phones that are signed in, which step 1 handles.
+- `squads/{code}/...` keeps your data under your sync code.
+- There's no rule for `/squads` on its own, so nobody can list the codes. The only way in is to know yours.
 
-Our own play-style ratings, risks and flags live in `data/overrides.json` (see its `_readme`). The importer never changes that file.
+Know this for judging: anyone who has your sync code can read and change your team's data. Keep the code private.
 
-## 4. Robot photos
+## Step 4. Choose a sync code (1 min)
 
-1. Resize the photo to about 1024 px wide and save it as a JPG in `data/photos/`, for example `data/photos/93601Z.jpg`.
-2. Add it to the `photos` map in `data/overrides.json`:
-   ```json
-   "photos": { "93601Z": "data/photos/93601Z.jpg" }
-   ```
-3. Commit, and bump `VERSION` in `sw.js`.
+Make up a long code that's hard to guess, for example `braced-nats-` followed by 6 random letters and numbers. It works like a shared password.
 
-Scouts can also add a photo from a team's page with **Add photo**. Those are saved on the phone and shared through sync.
+- Share it with the team in person or in your team chat.
+- Don't commit it to GitHub or post it anywhere public.
 
-## 5. Publishing changes
+## Step 5. Connect each phone (1 min per phone)
 
-The app is plain files, so GitHub Pages serves it as is. Because the app caches itself for offline use, always bump `VERSION` in `sw.js` when you change anything, otherwise phones keep the old copy until the cache is cleared.
+1. Open the live app and reload once.
+2. Add it to the home screen:
+   - iPhone: Share → **Add to Home Screen**.
+   - Android: menu (three dots) → **Add to Home screen** or **Install app**.
+3. Open it from the home screen and go to **More → Sync**. Type the sync code exactly the same on every phone, then tap **Sync now**.
+4. The pill at the top right should change from **Sync off** to **Synced**.
+
+## Step 6. Test sync (5 min, two phones)
+
+- [ ] Save a test sheet on phone A. Within a few seconds it appears under that team on phone B.
+- [ ] Turn on flight mode on phone A and save a sheet. The pill says **Offline · 1 waiting**. Turn flight mode off and the pill goes back to **Synced**, and the sheet shows up on phone B.
+- [ ] Reorder the pick list on phone A. Phone B updates.
+- [ ] Delete the test sheets from the team's page. Deletes sync too.
+
+If the pill says **Sync error**, open **More** to read the message:
+- "Firebase sign-in failed": Anonymous sign-in is off. Redo step 1.
+- "Firebase rules refused the request": the rules weren't published. Redo step 3.
+- "Could not reach Firebase" while you have signal: the database probably hasn't been created. Redo step 2.
+
+## Step 7. Link the VEX Events match schedule (5 min, strategist's phone)
+
+This lists our Nationals matches on the Match page so the strategist can tap one to plan it. Without it, you type the four teams in by hand.
+
+1. Get an API key.
+   - If anyone has an old RobotEvents API key, try it first. VEX moved the API from robotevents.com to events.vex.com with the same endpoints.
+   - Otherwise sign in at <https://events.vex.com> and look for API access at <https://events.vex.com/api/v2>.
+2. In the app, go to **More → VEX Events** and paste the key. It stays on that phone only, so never post it in a chat or commit it.
+3. Find the Nationals event:
+   - search by name, or
+   - paste the event code (`RE-V5RC-26-xxxx`) from our registration on events.vex.com.
+
+   Tap the event.
+4. Check the team number is `69153C`.
+5. Open **Match**. Our matches should be listed at the top.
+
+If it says the key was rejected, the key is wrong or expired. If it can't reach VEX Events, check your signal. The last list is saved for when there's no signal.
+
+## Step 8. Check the team play styles (15 min, strategist)
+
+The match plans depend on how each team is rated in `data/overrides.json` (the `play` and `risks` fields). The current ratings are a first pass taken from the notebook text, so check them against what your scouts have actually seen.
+
+To edit on GitHub: open the file, click the pencil icon, change the values and click **Commit changes**. The scales are:
+- `stack`: 0 none, 1 weak, 2 decent, 3 elite tall stacker.
+- `toggle`: 0 ignores toggles, 1 flips sometimes, 2 holds a toggle, 3 takes side toggles.
+- `defence`: 0 to 2.
+- `park`: `true` or `false`.
+- `risks`: any of `foul`, `tip`, `breakdown`, `inconsistent`, `noAuton`.
+
+Leave a field out if you don't know it. The app then estimates it from the team's match average and our scouting sheets.
+
+Also update our own entry (`69153C`): `avg` once we have newer match scores, and `toggle` to `3` if the new toggle takes side toggles reliably.
+
+## Step 9. Robot photos (at Nationals)
+
+On a team's page, tap **Add photo** and take a picture. The phone resizes it and syncs it to the team.
+
+To bundle photos with the app instead:
+1. Save JPGs about 1024 px wide in `data/photos/`, named by team number, for example `93601Z.jpg`.
+2. Add each one to the `"photos"` section of `data/overrides.json`, for example `"photos": { "93601Z": "data/photos/93601Z.jpg" }`.
+
+---
+
+## Troubleshooting
+
+**The app is blank or says "The app did not start".** The message shows the error.
+- If you just edited a file on GitHub, the edit probably broke it. Undo the edit or ask for help.
+- Otherwise tap **Reset offline copy and reload**. This keeps sheets saved on the phone.
+
+**Editing `js/firebase-config.js`.** Keep exactly one `export const firebaseConfig = ...` line. Two of them stops the app from starting.
+
+**Phones show an old version.** When online, the app always loads the newest files, so a reload is enough. Changing `VERSION` in `sw.js` also clears old offline copies; it's worth doing after big changes but isn't required.
+
+## Keeping the notebook data current
+
+`data/teams.json` is generated from the Scouting - SA and Scouting - AUS tabs of the engineering notebook by `tools/import_notebook.py`. After the notebook changes:
+
+- **Easiest:** ask a Claude session that has the Google Docs connector to re-read the notebook and run the importer.
+- **By hand:** run `python3 tools/import_notebook.py --doc-id <doc id> --api-key <Google Cloud API key with the Docs API enabled>`. This works only if the doc is shared as "Anyone with the link can view".
+- **From a saved file:** run `python3 tools/import_notebook.py --json notebook.json` on a saved Docs API response. A File > Download export won't work.
+
+Then commit `data/teams.json`. The importer never touches `data/overrides.json`.
+
+## Before Nationals checklist
+
+- [ ] Steps 1 to 6 done. Sync tested on two phones.
+- [ ] Step 7 done. Our match list shows on the strategist's phone.
+- [ ] Step 8 done. Play styles checked by a strategist.
+- [ ] Every scout has the app on their home screen and has opened it once with signal, so it works offline.
+- [ ] One practice run: scout a scrim match on every phone and plan one match in the planner.

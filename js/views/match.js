@@ -1,8 +1,8 @@
-// #/match - match planner. Pick four teams (by hand or from the RobotEvents schedule),
+// #/match - match planner. Pick four teams (by hand or from the VEX Events schedule),
 // see the expected scores, and get a short game plan with the reason for each step.
 import * as store from '../store.js';
 import * as data from '../data.js';
-import * as re from '../robotevents.js';
+import * as re from '../vexevents.js';
 import { strength, allianceExpected, recommend } from '../strategy.js';
 import { icon } from '../icons.js';
 import { esc, $, $$, num, normTeam, debounce } from '../util.js';
@@ -51,11 +51,11 @@ export function render(root) {
 
   const out = $('#out', root);
 
-  // ---------- RobotEvents schedule ----------
+  // ---------- VEX Events schedule ----------
   async function drawSchedule() {
     const box = $('#schedule', root), s = store.getSettings();
     if (!s.reKey || !s.reEventId || !(s.reDivisions || []).length) {
-      box.innerHTML = `<h2>Our matches</h2><p class="muted">Add a RobotEvents key and event on the <a href="#/more">More page</a> to list our schedule here. You can always enter a match by hand below.</p>`;
+      box.innerHTML = `<h2>Our matches</h2><p class="muted">Add a VEX Events key and event on the <a href="#/more">More page</a> to list our schedule here. You can always enter a match by hand below.</p>`;
       return;
     }
     box.innerHTML = `<h2>Our matches <small>${esc(s.reEventName || s.reSku)}</small></h2><p class="muted" role="status">Loading schedule…</p>`;

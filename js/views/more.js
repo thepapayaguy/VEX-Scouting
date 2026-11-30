@@ -1,7 +1,7 @@
-// #/more - settings and data: sync, RobotEvents, share codes, theme, about.
+// #/more - settings and data: sync, VEX Events, share codes, theme, about.
 import * as store from '../store.js';
 import * as sync from '../sync.js';
-import * as re from '../robotevents.js';
+import * as re from '../vexevents.js';
 import * as data from '../data.js';
 import { esc, $, copyText, download } from '../util.js';
 
@@ -23,8 +23,8 @@ export function render(root) {
     </section>
 
     <section class="blk" id="re">
-      <h2>RobotEvents</h2>
-      <p class="muted">Lists our matches on the Match page. Get a free key at <a href="https://www.robotevents.com/api/v2" target="_blank" rel="noopener">robotevents.com/api/v2</a>. The key stays on this phone.</p>
+      <h2>VEX Events</h2>
+      <p class="muted">Lists our matches on the Match page. Get a free key at <a href="https://events.vex.com/api/v2" target="_blank" rel="noopener">events.vex.com/api/v2</a>. The key stays on this phone.</p>
       <label class="f">API key<input type="password" id="reKey" value="${esc(s.reKey)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
       <label class="f">Our team number<input type="text" id="ourTeam" value="${esc(s.ourTeam || data.ourNumber || '69153C')}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
       <div class="grid2 end">
@@ -64,7 +64,7 @@ export function render(root) {
 
     <section class="blk">
       <h2>About</h2>
-      <p>This is the scouting tool for team 69153C Braced. Team facts come from our engineering notebook: a script turns the notebook into <code>data/teams.json</code>, and a hand-edited file adds our own play-style ratings and photos. Scouting sheets, pick lists and plans are saved on each phone first and copied to Firebase when sync is on, so everyone sees the same data. The RobotEvents schedule only fills in the match planner. Nothing here is sent anywhere unless you set up sync or a RobotEvents key.</p>
+      <p>This is the scouting tool for team 69153C Braced. Team facts come from our engineering notebook: a script turns the notebook into <code>data/teams.json</code>, and a hand-edited file adds our own play-style ratings and photos. Scouting sheets, pick lists and plans are saved on each phone first and copied to Firebase when sync is on, so everyone sees the same data. The VEX Events schedule only fills in the match planner. Nothing here is sent anywhere unless you set up sync or a VEX Events key.</p>
     </section>
   </div>`;
 
@@ -80,7 +80,7 @@ export function render(root) {
   $('#syncCode', root).addEventListener('change', e => { store.setSettings({ syncCode: e.target.value.trim() }); });
   $('#syncNow', root).addEventListener('click', async () => { say('#syncStatus', 'Syncing…'); const m = await sync.syncNow(); showSync(); if (sync.status().state === 'off') say('#syncStatus', m); });
 
-  // ---- robotevents ----
+  // ---- VEX Events ----
   $('#reKey', root).addEventListener('change', e => store.setSettings({ reKey: e.target.value.trim() }));
   $('#ourTeam', root).addEventListener('change', e => store.setSettings({ ourTeam: e.target.value.trim().toUpperCase() }));
   $('#reSku', root).addEventListener('change', e => store.setSettings({ reSku: e.target.value.trim() }));

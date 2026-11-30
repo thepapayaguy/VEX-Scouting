@@ -1,9 +1,9 @@
 // Service worker: everything from our own site is fetched fresh when online and
 // falls back to the last saved copy offline, so a new deploy reaches phones on the
 // next load and the app still opens with no signal. Fonts are cache-first.
-// Firebase and RobotEvents requests are never cached.
+// Firebase and VEX Events requests are never cached.
 // Bumping VERSION clears old caches (worth doing after big changes, not required).
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = `scout-shell-${VERSION}`;
 const DATA = `scout-data-${VERSION}`;
 const FONTS = `scout-fonts-${VERSION}`;
@@ -11,7 +11,7 @@ const FONTS = `scout-fonts-${VERSION}`;
 const SHELL_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/icons.js', 'js/rubric.js', 'js/store.js', 'js/photos.js', 'js/data.js', 'js/strategy.js',
-  'js/charts.js', 'js/sync.js', 'js/robotevents.js', 'js/firebase-config.js',
+  'js/charts.js', 'js/sync.js', 'js/vexevents.js', 'js/firebase-config.js',
   'js/views/scout.js', 'js/views/teams.js', 'js/views/team.js', 'js/views/match.js', 'js/views/picks.js', 'js/views/more.js', 'js/views/guide.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'data/teams.json', 'data/overrides.json',
@@ -52,8 +52,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never touch Firebase or RobotEvents traffic: let the browser handle it directly.
-  if (/(firestore|identitytoolkit|securetoken|firebase)[a-z.]*\.googleapis\.com|robotevents\.com|gstatic\.com\/firebasejs/.test(url.href)) return;
+  // Never touch Firebase or VEX Events traffic: let the browser handle it directly.
+  if (/(firestore|identitytoolkit|securetoken|firebase)[a-z.]*\.googleapis\.com|robotevents\.com|events\.vex\.com\/api|gstatic\.com\/firebasejs/.test(url.href)) return;
   if (url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
   if (url.origin !== location.origin) return;
   if (url.pathname.includes('/data/')) { e.respondWith(networkFirst(req, DATA)); return; }

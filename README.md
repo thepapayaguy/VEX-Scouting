@@ -9,7 +9,7 @@ Live at https://thepapayaguy.github.io/VEX-Scouting/
 - **Teams**: every Nationals team from our engineering notebook, as a ranked list or a field map
   (programming skills against season average). Each team has a profile combining the notebook
   ("What we've seen", "For us") with the sheets our scouts saved.
-- **Match**: enter the four teams in a match (or pick it from our RobotEvents schedule) to get
+- **Match**: enter the four teams in a match (or pick it from our VEX Events schedule) to get
   expected scores and a game plan for us. The plan's rules come from the Strategy section of the
   notebook, and every step shows the reason behind it.
 - **Picks**: a ranked pick list for alliance selection that the whole team sees live.
@@ -23,7 +23,7 @@ Engineering notebook (Google Doc)
 data/overrides.json (hand-edited: our team, play styles) ─┤
                                                    ├─> app
 Scouts' phones ─ local storage ─ Firebase (optional) ─┤
-RobotEvents API (optional, key in More) ─> match list ─┘
+VEX Events API (optional, key in More) ─> match list ─┘
 ```
 
 ## Project layout
@@ -36,13 +36,13 @@ RobotEvents API (optional, key in More) ─> match list ─┘
 | `js/strategy.js` | Match plan rules (pure functions, tested by `node tools/test_strategy.mjs`) |
 | `js/rubric.js` | Scouting sheet scoring |
 | `js/store.js`, `js/sync.js` | Local storage and Firebase sync |
-| `js/robotevents.js` | RobotEvents API client |
+| `js/vexevents.js` | VEX Events API client |
 | `data/` | Team data from the notebook, overrides and robot photos |
 | `tools/` | Notebook importer and strategy tests |
 | `sw.js`, `manifest.webmanifest` | Offline support and home-screen install |
 
 No build step. To run it locally: `python3 -m http.server` in this folder, then open http://localhost:8000.
 
-Setup for Firebase sync, RobotEvents, refreshing notebook data and robot photos is in [docs/SETUP.md](docs/SETUP.md).
+Setup for Firebase sync, VEX Events, refreshing notebook data and robot photos is in [docs/SETUP.md](docs/SETUP.md).
 
 Built with AI assistance (Claude).
