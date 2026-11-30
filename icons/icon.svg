@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#17191c"/>
+  <g font-family="'IBM Plex Mono','DejaVu Sans Mono','Menlo','Consolas',monospace" font-weight="700" font-size="176" fill="#f5f5f2" text-anchor="middle">
+    <text x="256" y="236">691</text>
+    <text x="256" y="400">53C</text>
+  </g>
+  <rect x="86" y="438" width="340" height="14" fill="#f0b429"/>
+</svg>
