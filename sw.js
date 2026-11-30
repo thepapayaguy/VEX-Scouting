@@ -1,8 +1,9 @@
-// Service worker: the app shell loads from cache (so it opens with no signal);
-// team data is fetched fresh when online and falls back to the cache offline.
+// Service worker: everything from our own site is fetched fresh when online and
+// falls back to the last saved copy offline, so a new deploy reaches phones on the
+// next load and the app still opens with no signal. Fonts are cache-first.
 // Firebase and RobotEvents requests are never cached.
-// Bump VERSION whenever you change a file, so phones pick up the new copy.
-const VERSION = 'v4';
+// Bumping VERSION clears old caches (worth doing after big changes, not required).
+const VERSION = 'v5';
 const SHELL = `scout-shell-${VERSION}`;
 const DATA = `scout-data-${VERSION}`;
 const FONTS = `scout-fonts-${VERSION}`;
@@ -24,7 +25,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => ![SHELL, DATA, FONTS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// Answer from cache and refresh the cache in the background.
+// Fonts: answer from cache and refresh the cache in the background.
 async function cacheFirst(req, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(req, { ignoreSearch: true });
@@ -33,14 +34,17 @@ async function cacheFirst(req, name) {
 }
 
 // Try the network first; use the last copy when offline.
-async function networkFirst(req) {
-  const cache = await caches.open(DATA);
+async function networkFirst(req, name, key = req) {
+  const cache = await caches.open(name);
   try {
-    const res = await fetch(req);
-    if (res && res.ok) cache.put(req, res.clone());
+    // 'no-cache' revalidates with GitHub Pages instead of trusting the browser's HTTP cache.
+    // Navigation requests can't be copied with options, so rebuild those from the URL.
+    const fresh = req.mode === 'navigate' ? new Request(req.url, { cache: 'no-cache' }) : new Request(req, { cache: 'no-cache' });
+    const res = await fetch(fresh);
+    if (res && res.ok) cache.put(key, res.clone());
     return res;
   } catch (err) {
-    return (await cache.match(req)) || Response.error();
+    return (await cache.match(key, { ignoreSearch: true })) || Response.error();
   }
 }
 
@@ -52,7 +56,8 @@ self.addEventListener('fetch', e => {
   if (/(firestore|identitytoolkit|securetoken|firebase)[a-z.]*\.googleapis\.com|robotevents\.com|gstatic\.com\/firebasejs/.test(url.href)) return;
   if (url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
   if (url.origin !== location.origin) return;
-  if (url.pathname.includes('/data/')) { e.respondWith(networkFirst(req)); return; }
-  if (req.mode === 'navigate') { e.respondWith(cacheFirst(new Request('index.html'), SHELL).then(r => r)); return; }
-  e.respondWith(cacheFirst(req, SHELL));
+  if (url.pathname.includes('/data/')) { e.respondWith(networkFirst(req, DATA)); return; }
+  // Page loads: fresh index.html when online, saved copy offline.
+  if (req.mode === 'navigate') { e.respondWith(networkFirst(req, SHELL, 'index.html')); return; }
+  e.respondWith(networkFirst(req, SHELL));
 });
