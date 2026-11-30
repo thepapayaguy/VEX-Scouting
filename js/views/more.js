@@ -103,8 +103,8 @@ export function render(root) {
     store.setSettings({ reKey: $('#reKey', root).value.trim() });
     say('#reStatus', 'Searching…'); list.innerHTML = '';
     try {
-      const found = await re.searchEvents(name);
-      say('#reStatus', found.length ? 'Pick an event.' : 'No events found. Try another word, or enter the SKU.');
+      const found = await re.searchEvents(name, $('#ourTeam', root).value.trim().toUpperCase() || '69153C');
+      say('#reStatus', found.length ? 'Pick an event.' : 'None of our events match. Try another word, or enter the event code.');
       list.innerHTML = found.map((e, i) => `<li><button type="button" class="mrow" data-i="${i}"><span class="mn mono">${esc(e.sku)}</span><span class="mt">${esc((e.start || '').slice(0, 10))}</span><span class="mal">${esc(e.name)}${e.city ? ' · ' + esc(e.city) : ''}</span></button></li>`).join('');
       list.onclick = async ev => {
         const b = ev.target.closest('button'); if (!b) return;
