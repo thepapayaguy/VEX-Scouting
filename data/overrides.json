@@ -1,0 +1,33 @@
+{
+ "_readme": "Hand-maintained. The notebook importer never overwrites this file. 'play' fields feed the match strategy engine: stack 0-3 (0 none, 3 elite tall stacker), toggle 0-3 (0 ignores, 1 flips sometimes, 2 holds, 3 takes side toggles), defence 0-2, park true/false. Leave a field out if unknown and the app estimates it from match average and scouting sheets. risks: foul, tip, breakdown, inconsistent, noAuton. flags: flattered (record helped by partners), judgingRival.",
+ "us": "69153C",
+ "teams": {
+  "69153C": {"name": "Braced", "region": "SA", "rating": null, "nationals": true, "us": true,
+             "skills": {"total": 98, "driver": 50, "prog": 48}, "practiceSkills": 106,
+             "finish": "Tournament Finalists at SA States", "awards": "Innovate (SA States), TC (St John's)",
+             "play": {"stack": 3, "toggle": 2, "park": true},
+             "seen": "Home quadrant tall stacker. Cascade lift reaches tall stacks and the tall goal, roller claw for fast match loads, motorised toggle that also flips side toggles."},
+  "41103Z": {"play": {"stack": 3, "toggle": 0, "defence": 0, "park": false}},
+  "14671B": {"play": {"stack": 3, "toggle": 3, "defence": 2, "park": true}, "risks": ["inconsistent"]},
+  "12819C": {"play": {"stack": 2}},
+  "12410W": {"play": {"stack": 2, "toggle": 1, "park": true}, "risks": ["noAuton"]},
+  "12819T": {"play": {"stack": 2}},
+  "12819D": {"flags": ["flattered"]},
+  "12906D": {"play": {"stack": 0}, "risks": ["inconsistent"]},
+  "26425C": {"play": {"stack": 0, "park": true}},
+  "26425B": {"play": {"stack": 0, "park": true}, "flags": ["flattered"]},
+  "75477C": {"flags": ["flattered"]},
+  "14671D": {"play": {"stack": 0}, "risks": ["foul", "tip", "noAuton"]},
+  "14671C": {"play": {"stack": 0}, "risks": ["breakdown", "foul"], "flags": ["flattered"]},
+  "93601Z": {"play": {"stack": 3}},
+  "1940H": {"play": {"stack": 3}},
+  "1940X": {"play": {"stack": 3}},
+  "4613B": {"risks": ["breakdown", "inconsistent"]},
+  "1831M": {"flags": ["judgingRival"]},
+  "93601X": {"flags": ["judgingRival"], "risks": ["inconsistent"]},
+  "93601V": {"flags": ["flattered"]},
+  "4613C": {"risks": ["noAuton"]},
+  "79419D": {"risks": ["noAuton"]}
+ },
+ "photos": {}
+}
