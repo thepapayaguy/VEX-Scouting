@@ -3,6 +3,7 @@
 // Firebase when sync is on. Remote changes come back in through the merge* functions,
 // which do not fire "local:*" events (so nothing is sent back out in a loop).
 import { CSV_COLS } from './rubric.js';
+import { mergeEditDocs, newerThan } from './edits.js';
 
 // Keep the original entries key so sheets saved by the first version still load.
 const KEY = {
@@ -11,6 +12,7 @@ const KEY = {
   picklist: 'scout69153C.picklist',
   plans: 'scout69153C.plans',
   hidden: 'scout69153C.hiddenBundled',
+  teamEdits: 'scout69153C.teamEdits',
 };
 
 // ---- tiny event emitter ----
@@ -169,3 +171,35 @@ export function mergeRemotePlans(upserts, removedKeys = []) {
   for (const k of removedKeys) if (plans[k]) { delete plans[k]; changed = true; }
   if (changed) { write(KEY.plans, plans); emit('plans'); }
 }
+
+// ---------------- team edits ----------------
+// One document per team number (see edits.js). Edits made here are saved on this phone first;
+// sync.js copies the changed fields to Firebase and merges teammates' edits back in.
+let teamEdits = read(KEY.teamEdits, {});
+if (!teamEdits || typeof teamEdits !== 'object' || Array.isArray(teamEdits)) teamEdits = {};
+export const getTeamEdits = () => teamEdits;
+export const getTeamEdit = number => teamEdits[number] || null;
+
+// `delta` holds only the fields just changed. It is merged into what is saved, and the delta
+// itself is what gets sent to Firebase.
+export function saveTeamEdit(delta) {
+  if (!delta?.number) return false;
+  teamEdits[delta.number] = mergeEditDocs(teamEdits[delta.number], delta);
+  const ok = write(KEY.teamEdits, teamEdits);
+  emit('teamEdits'); emit('local:teamEdit', delta);
+  return ok;
+}
+
+// Remote documents arrive here. Per-field latest wins; nothing is sent back out from here.
+export function mergeRemoteTeamEdits(list) {
+  let changed = false;
+  for (const doc of list) {
+    if (!doc || !doc.number) continue;
+    const merged = mergeEditDocs(teamEdits[doc.number], doc);
+    if (JSON.stringify(merged) !== JSON.stringify(teamEdits[doc.number])) { teamEdits[doc.number] = merged; changed = true; }
+  }
+  if (changed) { write(KEY.teamEdits, teamEdits); emit('teamEdits'); }
+  return changed;
+}
+// What this phone has that `remote` (a doc or null) lacks or has older. For sync.js.
+export const teamEditNewerThan = (number, remote) => newerThan(teamEdits[number], remote);

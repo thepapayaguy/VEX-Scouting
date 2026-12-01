@@ -8,15 +8,13 @@ import { ratingChip, hbar, skillsBar, sparkline } from '../charts.js';
 import { watermarkSVG, countUp } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc, $, $$, mean, num, shortDate, normTeam } from '../util.js';
-
-const STACK = ['Does not stack', 'Short stacks', 'Solid stacker', 'Elite tall stacker'];
-const TOGGLE = ['Ignores toggles', 'Flips toggles sometimes', 'Holds a toggle', 'Takes side toggles'];
-const DEFENCE = ['No defence', 'Some defence', 'Plays strong defence'];
+import { STACK, TOGGLE, DEFENCE, FIELD, describeValue, editStamp, resetFieldDoc, resetAllDoc } from '../edits.js';
 
 export function render(root, args) {
+  if (args[0] === 'new' || args[1] === 'edit') return import('./edit.js').then(m => m.render(root, args));
   const number = normTeam(args[0]);
-  const t = data.getTeam(number);
-  let pendingDelete = null;
+  let t = data.getTeam(number);
+  let pendingDelete = null, confirm = '', nameAsk = false;
   let photoMsg = '';
 
   if (!t) {
@@ -27,7 +25,7 @@ export function render(root, args) {
     return;
   }
 
-  const chip = (text, cls = '') => `<li class="chip ${cls}">${esc(text)}</li>`;
+  const chip = (text, cls = '', paths = []) => `<li class="chip ${cls}">${esc(text)}${paths.length ? dot(paths) : ''}</li>`;
 
   // Our scouting section built from saved sheets.
   function scoutingHTML() {
@@ -67,47 +65,79 @@ export function render(root, args) {
     </section>`;
   }
 
+  // ---- edit markers: an orange dot, with who and when in the tooltip ----
+  const at = (o, p) => p.split('.').reduce((x, k) => x?.[k], o);
+  const origText = p => describeValue(p, at(data.getBase(number), p));
+  const stampOf = paths => { const ps = [].concat(paths).map(p => data.editedPaths(number)[p]).filter(Boolean); return ps.sort((a, b) => b.at - a.at)[0] || null; };
+  const dot = paths => {
+    const hit = [].concat(paths).filter(p => data.editedPaths(number)[p]);
+    if (!hit.length) return '';
+    const tip = `${editStamp(stampOf(hit))}. Notebook: ${hit.map(origText).join('; ')}`;
+    return `<i class="ed-dot" title="${esc(tip)}" role="img" aria-label="${esc(tip)}"></i>`;
+  };
+  const note = path => data.editedPaths(number)[path] ? `<p class="ed-note">${esc(editStamp(data.editedPaths(number)[path]))} · Notebook: ${esc(describeValue(path, at(data.getBase(number), path)).slice(0, 160))}</p>` : '';
+  const scoutName = () => (store.getSettings().scout || '').trim();
+
+  function editsHTML() {
+    const ed = data.editedPaths(number), meta = data.editMeta(number), paths = Object.keys(ed);
+    if (!paths.length && !meta.created) return '';
+    const base = data.getBase(number);
+    const rows = paths.map(p => {
+      const cur = at(t, p);
+      return `<li><span class="ed-what"><span class="ed-l">${esc(FIELD[p].label)}</span>: ${esc(describeValue(p, cur).slice(0, 200))}<small>${esc(editStamp(ed[p]))}${base ? ' · Notebook: ' + esc(describeValue(p, at(base, p)).slice(0, 200)) : ''}</small></span>
+        ${base ? `<button class="btn sm" type="button" data-reset-field="${p}">Reset to notebook</button>` : ''}</li>`;
+    }).join('');
+    return `<section class="blk" id="edits"><h2>Team edits <small>${meta.created ? 'added in the app' : paths.length + ' field' + (paths.length === 1 ? '' : 's') + ' changed in the app'}</small></h2>
+      <p class="muted small">${meta.created ? `Added by ${esc(meta.created.by || 'a teammate')}. ` : ''}These values replace the notebook ones. Export them from the More page to make them permanent.</p>
+      ${rows ? `<ul class="ed-list">${rows}</ul>` : ''}
+      ${base && paths.length ? `<div class="ed-tools">${confirm === 'all' ? '<button class="btn sm danger" type="button" data-reset-all-yes>Reset all edits</button> <button class="btn sm" type="button" data-cancel>Keep</button>' : '<button class="btn sm" type="button" data-reset-all>Reset all edits</button>'}</div>` : ''}
+    </section>`;
+  }
+
   function draw() {
+    t = data.getTeam(number) || t;
     const sk = t.skills, S = strength(t, store.entriesFor(number), data.fieldMedian()), play = t.play || {};
     const chips = [];
-    if (play.stack != null) chips.push(chip(STACK[play.stack])); else if (S.est.stack) chips.push(chip(STACK[S.stack] + ' (estimate)', 'est'));
-    if (play.toggle != null) chips.push(chip(TOGGLE[play.toggle])); else if (S.toggle != null) chips.push(chip(TOGGLE[S.toggle] + ' (scouted)', 'est'));
-    if (play.defence != null) chips.push(chip(DEFENCE[play.defence]));
-    if (play.park != null) chips.push(chip(play.park ? 'Parks in Midfield' : 'Does not park'));
-    (t.risks || []).forEach(r => chips.push(chip(data.RISK_LABEL[r] || r, 'warn')));
-    (t.flags || []).forEach(f => chips.push(chip(data.FLAG_LABEL[f] || f, 'flag')));
+    if (play.stack != null) chips.push(chip(STACK[play.stack], '', ['play.stack'])); else if (S.est.stack) chips.push(chip(STACK[S.stack] + ' (estimate)', 'est'));
+    if (play.toggle != null) chips.push(chip(TOGGLE[play.toggle], '', ['play.toggle'])); else if (S.toggle != null) chips.push(chip(TOGGLE[S.toggle] + ' (scouted)', 'est'));
+    if (play.defence != null) chips.push(chip(DEFENCE[play.defence], '', ['play.defence']));
+    if (play.park != null) chips.push(chip(play.park ? 'Parks in Midfield' : 'Does not park', '', ['play.park']));
+    (t.risks || []).forEach(r => chips.push(chip(data.RISK_LABEL[r] || r, 'warn', ['risks'])));
+    (t.flags || []).forEach(f => chips.push(chip(data.FLAG_LABEL[f] || f, 'flag', ['flags'])));
 
     root.innerHTML = `<div class="page profile">
       <a class="back" href="#/teams">${icon('back', 16)} Teams</a>
+      ${t.hidden ? `<div class="ed-banner"><p><b>This team is hidden.</b> It is left out of the Teams list, the field map, picks and match suggestions. ${esc(data.editMeta(number).hidden?.by ? 'Hidden by ' + data.editMeta(number).hidden.by + '.' : '')}</p><button class="btn" type="button" id="restore">Restore team</button></div>` : ''}
       <header class="p-hero ${t.us ? 'us' : ''}">
         ${t.us ? watermarkSVG('wm') : ''}
         <div class="p-num mono">${esc(t.number)}</div>
         <div class="p-id">
-          <p class="eyebrow">${t.us ? 'Our team' : 'Team profile'}</p>
-          <h1>${esc(t.name || 'Name not in notebook')}</h1>
-          <p class="muted">${esc([t.school, t.region].filter(Boolean).join(' · '))}</p>
-          <p class="p-rate">${t.us ? '' : ratingChip(t.rating)}${t.ratingNote ? `<span class="faint small">${esc(t.ratingNote)}</span>` : ''}
-            ${t.nationals === false ? '<span class="badge">Not at Nationals</span>' : ''}</p>
+          <p class="eyebrow">${t.us ? 'Our team' : t.created ? 'Team added in the app' : 'Team profile'}</p>
+          <h1>${esc(t.name || 'Name not in notebook')}${dot('name')}</h1>
+          <p class="muted">${esc([t.school, t.region === 'other' ? 'Other' : t.region].filter(Boolean).join(' · '))}${dot(['school', 'region'])}</p>
+          <p class="p-rate">${t.us ? '' : ratingChip(t.rating)}${dot(['rating'])}${t.ratingNote ? `<span class="faint small">${esc(t.ratingNote)}${dot('ratingNote')}</span>` : ''}
+            ${t.nationals === false ? `<span class="badge">Not at Nationals${dot('nationals')}</span>` : ''}</p>
         </div>
       </header>
 
       <dl class="kpis">
-        <div><dt>Season average</dt><dd class="mono">${t.avg != null ? `<span data-count="${t.avg}" data-key="avg">${num(t.avg)}</span>` : '<span class="faint">Not set</span>'}</dd><dd class="sub">points per match${t.avg != null ? ' (alliance score)' : ''}</dd></div>
-        <div><dt>Highest match</dt><dd class="mono">${t.high != null ? `<span data-count="${t.high}" data-key="high">${num(t.high)}</span>` : '<span class="faint">–</span>'}</dd><dd class="sub">points</dd></div>
-        <div><dt>Skills total</dt><dd class="mono">${sk?.total != null ? `<span data-count="${sk.total}" data-key="skills">${num(sk.total)}</span>` : '<span class="faint">–</span>'}</dd>
+        <div><dt>Season average${dot('avg')}</dt><dd class="mono">${t.avg != null ? `<span data-count="${t.avg}" data-key="avg">${num(t.avg)}</span>` : '<span class="faint">Not set</span>'}</dd><dd class="sub">points per match${t.avg != null ? ' (alliance score)' : ''}</dd></div>
+        <div><dt>Highest match${dot('high')}</dt><dd class="mono">${t.high != null ? `<span data-count="${t.high}" data-key="high">${num(t.high)}</span>` : '<span class="faint">–</span>'}</dd><dd class="sub">points</dd></div>
+        <div><dt>Skills total${dot(['skills.driver', 'skills.prog'])}</dt><dd class="mono">${sk?.total != null ? `<span data-count="${sk.total}" data-key="skills">${num(sk.total)}</span>` : '<span class="faint">–</span>'}</dd>
           <dd class="sub">${sk && (sk.driver != null || sk.prog != null) ? `${skillsBar(sk.driver, sk.prog)}<span class="dp">Driver ${num(sk.driver ?? 0)} · Prog ${num(sk.prog ?? 0)}</span>` : 'no skills run'}</dd></div>
-        <div><dt>Best finish</dt><dd class="fin">${esc(t.finish || '–')}</dd></div>
+        <div><dt>Best finish${dot('finish')}</dt><dd class="fin">${esc(t.finish || '–')}</dd></div>
       </dl>
 
       <div class="p-grid">
         <div class="p-notes">
-          ${t.seen ? `<section class="blk"><h2>What we've seen</h2><p>${esc(t.seen)}</p></section>` : ''}
-          ${t.forUs ? `<section class="blk foru"><h2>For us</h2><p>${esc(t.forUs)}</p></section>` : ''}
-          ${t.awards || t.earlier ? `<section class="blk"><h2>Awards and earlier results</h2>
-            ${t.awards ? `<p><span class="muted">Awards</span><br>${esc(t.awards)}</p>` : ''}${t.earlier ? `<p><span class="muted">Earlier</span><br>${esc(t.earlier)}</p>` : ''}</section>` : ''}
+          ${t.seen ? `<section class="blk"><h2>What we've seen${dot('seen')}</h2><p>${esc(t.seen)}</p>${note('seen')}</section>` : ''}
+          ${t.forUs ? `<section class="blk foru"><h2>For us${dot('forUs')}</h2><p>${esc(t.forUs)}</p>${note('forUs')}</section>` : ''}
+          ${t.awards || t.earlier ? `<section class="blk"><h2>Awards and earlier results${dot(['awards', 'earlier'])}</h2>
+            ${t.awards ? `<p><span class="muted">Awards</span><br>${esc(t.awards)}${note('awards')}</p>` : ''}${t.earlier ? `<p><span class="muted">Earlier</span><br>${esc(t.earlier)}${note('earlier')}</p>` : ''}</section>` : ''}
           <section class="blk"><h2>Play style</h2>${chips.length ? `<ul class="chips">${chips.join('')}</ul>` : '<p class="muted">Nothing recorded yet.</p>'}</section>
         </div>
         <div class="p-side">
+          ${editsHTML()}
           ${photoHTML()}
           ${scoutingHTML()}
         </div>
@@ -116,7 +146,10 @@ export function render(root, args) {
       <div class="actions">
         ${t.us ? '' : '<button class="btn primary" id="plan" type="button">Plan a match with this team</button>'}
         <a class="btn" id="scoutBtn" href="#/scout">Scout this team</a>
+        <a class="btn" id="editBtn" href="#/team/${encodeURIComponent(number)}/edit">${icon('gear', 18)} Edit team</a>
+        ${t.us ? '' : t.hidden ? '' : confirm === 'hide' ? '<button class="btn danger" type="button" id="hideYes">Hide team</button> <button class="btn" type="button" data-cancel>Keep</button>' : '<button class="btn ghost" type="button" id="hide">Hide team</button>'}
       </div>
+      ${nameAsk && !scoutName() ? `<div class="blk" id="nameAsk"><label class="f">Your name, shown next to your edits<input type="text" id="byName" autocomplete="name" placeholder="e.g. Sam"></label><p class="status" role="alert">Enter your name, then tap the button again.</p></div>` : ''}
     </div>`;
     countUp(root, 'team' + number); // first render only; later redraws keep the final numbers
   }
@@ -126,6 +159,21 @@ export function render(root, args) {
   root.addEventListener('click', async e => {
     const b = e.target.closest('button, a');
     if (!b) return;
+    if (b.id === 'hide') { confirm = 'hide'; draw(); $('#hideYes', root)?.focus(); return; }
+    if (b.dataset.cancel !== undefined) { confirm = ''; draw(); return; }
+    if (b.id === 'hideYes' || b.id === 'restore' || b.dataset.resetField || b.dataset.resetAllYes !== undefined) {
+      const who = scoutName() || ($('#byName', root)?.value || '').trim();
+      if (!who) { nameAsk = true; draw(); $('#byName', root)?.focus(); return; }
+      if (!scoutName()) store.setSettings({ scout: who });
+      const now = Date.now(), flag = v => ({ number, fields: {}, hidden: { v, by: who, at: now } });
+      confirm = ''; nameAsk = false;
+      if (b.id === 'hideYes') store.saveTeamEdit(flag(true));
+      else if (b.id === 'restore') store.saveTeamEdit(flag(false));
+      else if (b.dataset.resetField) store.saveTeamEdit(resetFieldDoc(number, b.dataset.resetField, who, now));
+      else store.saveTeamEdit(resetAllDoc(store.getTeamEdit(number), data.getBase(number), who, now));
+      return;
+    }
+    if (b.dataset.resetAll !== undefined) { confirm = 'all'; draw(); $('[data-reset-all-yes]', root)?.focus(); return; }
     if (b.id === 'plan') { try { sessionStorage.setItem('match.partner', number); } catch (er) { /* ignore */ } location.hash = '#/match'; return; }
     if (b.id === 'scoutBtn') { try { sessionStorage.setItem('scout.team', number); } catch (er) { /* ignore */ } return; }
     if (b.id === 'addPhoto') { $('#photoIn', root).click(); return; }
@@ -144,6 +192,6 @@ export function render(root, args) {
     draw();
   });
 
-  const off = [store.on('entries', draw), store.on('photos', draw)];
+  const off = [store.on('entries', draw), store.on('photos', draw), store.on('teams', draw)];
   return () => off.forEach(f => f());
 }

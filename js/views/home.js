@@ -142,5 +142,7 @@ export function render(root) {
   drawNext();
   countUp(root, 'home');
   // Sheets arriving from teammates (or this phone) update the progress and recent cards.
-  return store.on('entries', () => { drawProgress(); drawWatch(); drawRecent(); countUp(root, 'home'); });
+  const refresh = () => { drawProgress(); drawWatch(); drawRecent(); countUp(root, 'home'); };
+  const offs = [store.on('entries', refresh), store.on('teams', refresh)];
+  return () => offs.forEach(f => f());
 }

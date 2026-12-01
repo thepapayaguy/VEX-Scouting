@@ -31,6 +31,9 @@ export function debounce(fn, ms = 200) {
 // Normalise a typed team number: trim and upper-case ("1940h " -> "1940H").
 export const normTeam = s => String(s ?? '').trim().toUpperCase();
 
+// A VEX V5 team number: up to six digits and one or two letters, like 93601Z or 1940H.
+export const TEAM_RE = /^[0-9]{1,6}[A-Z]{1,2}$/;
+
 // Offer a text file as a download.
 export function download(name, text, type = 'text/plain') {
   const a = document.createElement('a');

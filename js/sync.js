@@ -8,6 +8,7 @@
 //   squads/{code}/state/picklist    the alliance pick list
 //   squads/{code}/plans/{key}       saved match plans
 //   squads/{code}/photos/{team}     robot photo as a small JPEG data URL
+//   squads/{code}/teamEdits/{number} one team's in-app edits (per-field {v, by, at}; see edits.js)
 import * as store from './store.js';
 import * as photos from './photos.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -21,6 +22,7 @@ let inflight = 0;       // writes waiting for the server to confirm
 let lastError = '';
 let unsubs = [];
 let starting = null;
+let remoteTE = null;    // teamEdits docs Firebase has, by number (null until the first snapshot)
 
 export const isConfigured = () => !!firebaseConfig;
 export const status = () => ({ state, pending: inflight, error: lastError, code });
@@ -39,7 +41,7 @@ export async function init() {
 
 function stop() {
   unsubs.forEach(u => { try { u(); } catch (e) { /* ignore */ } });
-  unsubs = []; fb = null; code = '';
+  unsubs = []; fb = null; code = ''; remoteTE = null;
 }
 
 async function connect(wanted) {
@@ -94,6 +96,21 @@ function listen() {
     store.mergeRemotePlans(up, gone.map(id => id));
   }, onErr));
 
+  // Team edits: merge teammates' edits in (per-field latest wins), then send back whatever
+  // this phone has that Firebase lacks. Only newer fields are sent, so an old value never
+  // overwrites a newer one.
+  unsubs.push(fs.onSnapshot(col('teamEdits'), snap => {
+    remoteTE = remoteTE || {};
+    const up = [];
+    snap.docChanges().forEach(ch => {
+      if (ch.type === 'removed') { delete remoteTE[ch.doc.id]; return; }
+      const d = decodeTE(ch.doc.data());
+      if (d) { remoteTE[d.number] = d; up.push(d); }
+    });
+    store.mergeRemoteTeamEdits(up);
+    sendTeamEdits();
+  }, onErr));
+
   unsubs.push(fs.onSnapshot(col('photos'), snap => {
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
@@ -119,6 +136,34 @@ function pushPlan(p) { if (fb) try { track(fb.fs.setDoc(docRef('plans', safeId(p
 function pushPicklist(p) { if (fb) try { track(fb.fs.setDoc(docRef('state', 'picklist'), clean(p))); } catch (err) { console.warn(err); } }
 function pushPhoto(team, data) { if (fb) try { track(fb.fs.setDoc(docRef('photos', safeId(team)), { team, data, at: Date.now() })); } catch (err) { console.warn(err); } }
 
+// Firestore map keys are safer without dots, so 'play.stack' travels as 'play__stack'.
+const encKey = k => k.replace(/\./g, '__'), decKey = k => k.replace(/__/g, '.');
+const encodeTE = d => {
+  const fields = {};
+  for (const [p, e] of Object.entries(d.fields || {})) fields[encKey(p)] = { v: e.v ?? null, by: e.by || '', at: e.at || 0, reset: !!e.reset }; // same keys every time so a merge never leaves stale ones
+  const out = { number: d.number, fields };
+  for (const k of ['created', 'hidden']) if (d[k]) out[k] = { v: d[k].v ?? null, by: d[k].by || '', at: d[k].at || 0, reset: !!d[k].reset };
+  return out;
+};
+function decodeTE(raw) {
+  if (!raw || !raw.number) return null;
+  const fields = {};
+  for (const [p, e] of Object.entries(raw.fields || {})) { const { reset, ...rest } = e; fields[decKey(p)] = reset ? { ...rest, reset: true } : rest; }
+  const out = { number: raw.number, fields };
+  for (const k of ['created', 'hidden']) if (raw[k]) { const { reset, ...rest } = raw[k]; out[k] = reset ? { ...rest, reset: true } : rest; }
+  return out;
+}
+function pushTeamEdit(delta) {
+  if (fb) try { track(fb.fs.setDoc(docRef('teamEdits', safeId(delta.number)), clean(encodeTE(delta)), { merge: true })); } catch (err) { console.warn(err); }
+}
+function sendTeamEdits() {
+  if (!fb || !remoteTE) return; // wait for the first snapshot so we know what Firebase has
+  for (const number of Object.keys(store.getTeamEdits())) {
+    const d = store.teamEditNewerThan(number, remoteTE[number]);
+    if (d) pushTeamEdit(d);
+  }
+}
+
 // Send everything on this phone (idempotent). Used on connect and by "Sync now".
 export function pushAll() {
   if (!fb) return;
@@ -126,6 +171,7 @@ export function pushAll() {
   Object.values(store.getPlans()).forEach(pushPlan);
   const pl = store.getPicklist();
   if (pl) pushPicklist(pl);
+  sendTeamEdits();
 }
 
 export async function syncNow() {
@@ -143,6 +189,7 @@ store.on('local:entryDelete', id => { if (fb) try { track(fb.fs.deleteDoc(docRef
 store.on('local:plan', pushPlan);
 store.on('local:planDelete', key => { if (fb) try { track(fb.fs.deleteDoc(docRef('plans', safeId(key)))); } catch (e) { console.warn(e); } });
 store.on('local:picklist', pushPicklist);
+store.on('local:teamEdit', pushTeamEdit);
 store.on('local:photo', ({ team, data }) => pushPhoto(team, data));
 store.on('settings', () => init());
 addEventListener('online', () => { if (fb) setState('synced'); else init(); });

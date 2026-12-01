@@ -2,22 +2,36 @@
 // data/overrides.json is edited by hand (our own team, play style, risks, photos).
 // load() merges the two by team number so the rest of the app sees one list.
 import { median, normTeam } from './util.js';
+import * as store from './store.js';
 import { mergeBundled } from './store.js';
+import { applyEdits, RATING_LABEL, RISK_LABEL, FLAG_LABEL } from './edits.js';
 
-export const RATING_LABEL = { competitor: 'Competitor', good: 'Good', mid: 'Mid', bad: 'Weak', poor: 'Poor' };
+export { RATING_LABEL, RISK_LABEL, FLAG_LABEL };
 export const RATING_RANK = { competitor: 5, good: 4, mid: 3, bad: 2, poor: 1 }; // 5-step meter
-export const RISK_LABEL = { foul: 'Foul risk', tip: 'Tips over', breakdown: 'Breaks down', inconsistent: 'Inconsistent', noAuton: 'No auton' };
-export const FLAG_LABEL = { flattered: 'Record helped by partners', judgingRival: 'Judging rival' };
 export const REGIONS = ['SA', 'NSW', 'VIC', 'WA'];
 
+// `teams` is the visible list (hidden teams left out). `allTeams` also has the hidden ones.
+// Both are rebuilt whenever team edits change, so read them through the module (data.teams)
+// rather than keeping a copy.
 export let teams = [];
+export let allTeams = [];
 export let sections = {};
 export let modified = '';
 export let ourNumber = '';
 export let photoMap = {};
 const byNum = new Map();
+let baseTeams = new Map();   // notebook + overrides, before any in-app edits
+const editedMap = new Map(); // number -> { path: { by, at } } for fields edited in the app
+const metaMap = new Map();   // number -> { hidden, created } entries (who and when)
 
 export const getTeam = n => byNum.get(normTeam(n)) || null;
+// The record without in-app edits (notebook + overrides), or null for teams created in the app.
+export const getBase = n => baseTeams.get(normTeam(n)) || null;
+export const baseList = () => [...baseTeams.values()];
+// { path: { by, at } } for each field edited in the app; {} when none.
+export const editedPaths = n => editedMap.get(normTeam(n)) || {};
+export const editMeta = n => metaMap.get(normTeam(n)) || { hidden: null, created: null };
+export const isHidden = n => !!getTeam(n)?.hidden;
 export const nameOf = n => getTeam(n)?.name || '';
 
 async function getJSON(url) {
@@ -40,14 +54,39 @@ async function load() {
     const t = merged.get(num) || { number: num, name: '', nationals: true };
     merged.set(num, { ...t, ...o, number: num, skills: { ...(t.skills || {}), ...(o.skills || {}) }, play: { ...(t.play || {}), ...(o.play || {}) } });
   }
-  teams = [...merged.values()];
-  for (const t of teams) {
+  for (const t of merged.values()) {
     t.us = t.number === ourNumber || !!t.us;
     if (t.skills && !Object.keys(t.skills).length) t.skills = null;
-    byNum.set(t.number, t);
+    baseTeams.set(t.number, t);
   }
+  rebuild();
   return teams;
 }
+
+// Apply the in-app edits on top of the base. Runs after load and again whenever edits change.
+function rebuild() {
+  const docs = store.getTeamEdits();
+  byNum.clear(); editedMap.clear(); metaMap.clear();
+  const list = [];
+  for (const [num, base] of baseTeams) {
+    const r = applyEdits(base, docs[num]);
+    byNum.set(num, r.team); editedMap.set(num, r.edited); metaMap.set(num, r.meta);
+    list.push(r.team);
+  }
+  for (const [num, doc] of Object.entries(docs)) { // teams added in the app
+    if (baseTeams.has(num)) continue;
+    const r = applyEdits(null, doc);
+    if (!r.team) continue;
+    r.team.us = num === ourNumber;
+    byNum.set(num, r.team); editedMap.set(num, r.edited); metaMap.set(num, r.meta);
+    list.push(r.team);
+  }
+  allTeams = list;
+  teams = list.filter(t => !t.hidden);
+}
+
+// Open views listen for 'teams' to redraw after an edit, here or from a teammate.
+store.on('teamEdits', () => { if (baseTeams.size) { rebuild(); store.emit('teams'); } });
 
 // Resolves when the data is merged. Views await this before drawing.
 export const ready = load().catch(err => { console.error('Could not load team data', err); return []; });

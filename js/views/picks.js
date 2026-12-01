@@ -27,7 +27,7 @@ export function defaultScore(t) {
 const defaultOrder = () => data.atNationals().filter(t => !t.us).sort((a, b) => defaultScore(b) - defaultScore(a)).map(t => t.number);
 
 export function render(root) {
-  const pool = new Set(data.atNationals().filter(t => !t.us).map(t => t.number));
+  let pool = new Set(data.atNationals().filter(t => !t.us).map(t => t.number));
   // Load the saved list, dropping teams that left the field and appending new ones.
   let pl = store.getPicklist();
   if (!pl) pl = { order: defaultOrder(), picked: [], dnp: [], notes: {} };
@@ -170,5 +170,12 @@ export function render(root) {
     defaultOrder().forEach(n => { if (!pl.order.includes(n)) pl.order.push(n); });
     if (!root.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') draw();
   });
-  return off;
+  // Teams hidden, restored or added by an edit leave or join the list.
+  const offTeams = store.on('teams', () => {
+    pool = new Set(data.atNationals().filter(t => !t.us).map(t => t.number));
+    pl = { ...pl, order: pl.order.filter(n => pool.has(n)), picked: pl.picked.filter(n => pool.has(n)), dnp: pl.dnp.filter(n => pool.has(n)) };
+    defaultOrder().forEach(n => { if (!pl.order.includes(n)) pl.order.push(n); });
+    if (!dragging && document.activeElement?.tagName !== 'INPUT') draw();
+  });
+  return () => { off(); offTeams(); };
 }
