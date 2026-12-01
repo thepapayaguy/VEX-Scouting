@@ -1,16 +1,16 @@
 {
-  "name": "69153C Scouting",
-  "short_name": "Scouting",
-  "description": "Scouting, match planning and alliance selection for VEX V5 Override.",
-  "start_url": "./index.html#/scout",
+  "name": "Braced Scouting",
+  "short_name": "Braced",
+  "description": "Scouting, match planning and alliance selection for VEX V5 Override, team 69153C Braced.",
+  "start_url": "./index.html#/home",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f5f5f2",
-  "theme_color": "#17191c",
+  "background_color": "#0A3F9F",
+  "theme_color": "#0A3F9F",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

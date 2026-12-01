@@ -1,6 +1,6 @@
-# 69153C Scouting
+# Braced Scouting
 
-Scouting and match strategy app for VEX V5 Override, built by team 69153C Braced.
+Scouting and match strategy app for VEX V5 Override, built by team 69153C Braced (the app is called Braced Scouting).
 Live at https://thepapayaguy.github.io/VEX-Scouting/
 
 ## What it does
@@ -30,9 +30,11 @@ VEX Events API (optional, key in More) ─> match list ─┘
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `css/app.css` | App shell and styles |
-| `js/app.js` | Router and navigation |
-| `js/views/` | One file per screen |
+| `index.html`, `css/app.css` | App shell, splash screen and styles (brand tokens at the top of the CSS) |
+| `js/app.js` | Router, navigation, splash and welcome hand-off |
+| `js/ui.js`, `js/install.js` | Shared UI helpers (page header, skeletons, count-up) and the install-app prompt |
+| `brand/` | Logo files and the colour and font rules (`BRAND.md`) |
+| `js/views/` | One file per screen, including `home.js` (dashboard) and `onboarding.js` (welcome screen) |
 | `js/strategy.js` | Match plan rules (pure functions, tested by `node tools/test_strategy.mjs`) |
 | `js/rubric.js` | Scouting sheet scoring |
 | `js/store.js`, `js/sync.js` | Local storage and Firebase sync |

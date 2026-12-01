@@ -4,7 +4,8 @@ import * as data from '../data.js';
 import * as photos from '../photos.js';
 import { strength } from '../strategy.js';
 import { compute, tierOf, PART_MAX, PICK, sheetDetails } from '../rubric.js';
-import { ratingMeter, hbar, skillsBar, sparkline } from '../charts.js';
+import { ratingChip, hbar, skillsBar, sparkline } from '../charts.js';
+import { watermarkSVG, countUp } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc, $, $$, mean, num, shortDate, normTeam } from '../util.js';
 
@@ -20,7 +21,7 @@ export function render(root, args) {
 
   if (!t) {
     root.innerHTML = `<div class="page narrow"><a class="back" href="#/teams">${icon('back', 16)} Teams</a><h1>${esc(number || 'Team')}</h1>
-      <p class="muted">This number is not in the notebook data. If you scouted it, the sheets are on the Teams list under your own events.</p>
+      <p class="muted" style="margin-top:8px">This number is not in the notebook data. If you scouted it, the sheets are on the Teams list under your own events.</p>
       <p><a class="btn" href="#/scout" id="scoutNew">Scout this team</a></p></div>`;
     $('#scoutNew', root).addEventListener('click', () => { try { sessionStorage.setItem('scout.team', number); } catch (e) { /* ignore */ } });
     return;
@@ -53,7 +54,7 @@ export function render(root, args) {
         <div class="muted small">${esc(sheetDetails(e))}</div>
         ${e.notes ? `<p>${esc(e.notes)}</p>` : ''}
         <div class="sheet-foot"><span class="muted small">${esc(e.scout || 'Unknown scout')}${e.at ? ' · ' + shortDate(e.at) : ''}${e.video ? ` · <a href="${esc(e.video)}" target="_blank" rel="noopener">Watch</a>` : ''}</span>
-          ${pendingDelete === e.id ? `<span><button class="btn sm primary" data-del="${esc(e.id)}">Delete sheet</button> <button class="btn sm" data-keep>Keep</button></span>` : `<button class="btn sm ghost" data-ask="${esc(e.id)}" aria-label="Delete this sheet">${icon('trash', 16)} Delete</button>`}</div>
+          ${pendingDelete === e.id ? `<span><button class="btn sm danger" data-del="${esc(e.id)}">Delete sheet</button> <button class="btn sm" data-keep>Keep</button></span>` : `<button class="btn sm ghost" data-ask="${esc(e.id)}" aria-label="Delete this sheet">${icon('trash', 16)} Delete</button>`}</div>
       </li>`).join('')}</ul></section>`;
   }
 
@@ -78,20 +79,22 @@ export function render(root, args) {
 
     root.innerHTML = `<div class="page profile">
       <a class="back" href="#/teams">${icon('back', 16)} Teams</a>
-      <header class="p-head">
+      <header class="p-hero ${t.us ? 'us' : ''}">
+        ${t.us ? watermarkSVG('wm') : ''}
         <div class="p-num mono">${esc(t.number)}</div>
         <div class="p-id">
-          <h1>${esc(t.name || 'Name not in notebook')}${t.us ? ' <span class="tag">us</span>' : ''}</h1>
+          <p class="eyebrow">${t.us ? 'Our team' : 'Team profile'}</p>
+          <h1>${esc(t.name || 'Name not in notebook')}</h1>
           <p class="muted">${esc([t.school, t.region].filter(Boolean).join(' · '))}</p>
-          <p class="p-rate">${t.rating ? `${ratingMeter(t.rating)}<b>${data.RATING_LABEL[t.rating]}</b>${t.ratingNote ? `<span class="faint">${esc(t.ratingNote)}</span>` : ''}` : '<span class="faint">Not rated</span>'}
+          <p class="p-rate">${t.us ? '' : ratingChip(t.rating)}${t.ratingNote ? `<span class="faint small">${esc(t.ratingNote)}</span>` : ''}
             ${t.nationals === false ? '<span class="badge">Not at Nationals</span>' : ''}</p>
         </div>
       </header>
 
       <dl class="kpis">
-        <div><dt>Season average</dt><dd class="mono">${t.avg != null ? num(t.avg) : '<span class="faint">Not set</span>'}</dd><dd class="sub">points per match${t.avg != null ? ' (alliance score)' : ''}</dd></div>
-        <div><dt>Highest match</dt><dd class="mono">${t.high != null ? num(t.high) : '<span class="faint">–</span>'}</dd><dd class="sub">points</dd></div>
-        <div><dt>Skills total</dt><dd class="mono">${sk?.total != null ? num(sk.total) : '<span class="faint">–</span>'}</dd>
+        <div><dt>Season average</dt><dd class="mono">${t.avg != null ? `<span data-count="${t.avg}" data-key="avg">${num(t.avg)}</span>` : '<span class="faint">Not set</span>'}</dd><dd class="sub">points per match${t.avg != null ? ' (alliance score)' : ''}</dd></div>
+        <div><dt>Highest match</dt><dd class="mono">${t.high != null ? `<span data-count="${t.high}" data-key="high">${num(t.high)}</span>` : '<span class="faint">–</span>'}</dd><dd class="sub">points</dd></div>
+        <div><dt>Skills total</dt><dd class="mono">${sk?.total != null ? `<span data-count="${sk.total}" data-key="skills">${num(sk.total)}</span>` : '<span class="faint">–</span>'}</dd>
           <dd class="sub">${sk && (sk.driver != null || sk.prog != null) ? `${skillsBar(sk.driver, sk.prog)}<span class="dp">Driver ${num(sk.driver ?? 0)} · Prog ${num(sk.prog ?? 0)}</span>` : 'no skills run'}</dd></div>
         <div><dt>Best finish</dt><dd class="fin">${esc(t.finish || '–')}</dd></div>
       </dl>
@@ -115,6 +118,7 @@ export function render(root, args) {
         <a class="btn" id="scoutBtn" href="#/scout">Scout this team</a>
       </div>
     </div>`;
+    countUp(root, 'team' + number); // first render only; later redraws keep the final numbers
   }
 
   draw();

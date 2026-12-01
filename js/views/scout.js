@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import * as data from '../data.js';
 import { compute, CHECKS } from '../rubric.js';
 import { esc, $, $$, uid, normTeam } from '../util.js';
+import { pageHead } from '../ui.js';
 
 const blank = () => ({ alliance: null, autoPins: 0, autoResult: null, drivePins: 0, speed: null, reach: null, intake: null, toggle: null, defence: null, park: null, push: null, driver: null, pick: null });
 
@@ -20,29 +21,29 @@ export function render(root) {
   let lastScout = s.scout; try { lastScout = lastScout || localStorage.getItem('scoutName') || ''; } catch (e) { /* ignore */ }
 
   root.innerHTML = `
-  <div class="page narrow">
-    <h1>Scout a match</h1>
-    <p class="muted lede">One sheet per team per match. Score out of 100, see the <a href="#/guide">rubric guide</a> for what each level means.</p>
+  <div class="page">
+    ${pageHead('Scouting', 'Scout a match', 'One sheet per team per match, scored out of 100.', '<a class="btn sm" href="#/guide">Rubric guide</a>')}
+    <div class="scout-grid">
 
-    <section class="form-sec">
+    <section class="card form-sec">
       <h2>Match</h2>
       <div class="grid2">
         <label class="f">Event<input type="text" id="event" list="eventList" value="${esc(s.event)}" autocomplete="off"></label>
         <label class="f">Match<input type="text" id="match" placeholder="Q4, SF1, Pit" autocomplete="off"></label>
-        <label class="f">Team number<input type="text" id="team" list="teamList" placeholder="e.g. 93601Z" autocapitalize="characters" autocomplete="off" spellcheck="false"><span class="f-note" id="teamName" aria-live="polite"></span></label>
+        <label class="f">Team number<input type="text" id="team" list="teamList" placeholder="e.g. 93601Z" autocapitalize="characters" autocomplete="off" spellcheck="false"><span class="f-note team-note" id="teamName" aria-live="polite"></span></label>
         <label class="f">Scout<input type="text" id="scout" placeholder="Your name" value="${esc(lastScout)}"></label>
       </div>
       ${q('Alliance', seg('alliance', [['red', 'Red'], ['blue', 'Blue']], 'seg-al'))}
     </section>
 
-    <section class="form-sec">
+    <section class="card form-sec">
       <h2>Autonomous <small>max 20</small></h2>
       ${q('Pins this team scored in auton', step('autoPins'), 'count their pins, not their partner\'s')}
       ${q('How did the routine go?', seg('autoResult', [['none', 'No auton'], ['failed', 'Failed'], ['partial', 'Partly worked'], ['clean', 'Clean']]))}
       <div class="checks">${check('autoTwoGoals', 'Used 2+ goals')}${check('autoToggle', 'Flipped a toggle')}${check('autoWall', 'Touched the perimeter at the end')}</div>
     </section>
 
-    <section class="form-sec">
+    <section class="card form-sec">
       <h2>Driver scoring <small>max 40</small></h2>
       ${q('Pins scored in driver control', step('drivePins'), 'best estimate')}
       ${q('Cycle speed', seg('speed', rate5), '1 slow, 5 very fast')}
@@ -51,29 +52,30 @@ export function render(root) {
       <div class="checks">${check('yellows', 'Scored yellows with toggle control')}${check('capping', 'Capped stacks with opaque cups')}${check('loaders', 'Used match loads well')}</div>
     </section>
 
-    <section class="form-sec">
+    <section class="card form-sec">
       <h2>Toggles and defence <small>max 15</small></h2>
       ${q('Toggle play', seg('toggle', [[0, 'Ignores toggles'], [1, 'Flips sometimes'], [2, 'Holds a toggle'], [3, 'Takes side toggles']]))}
       ${q('Defence', seg('defence', [[0, 'None'], [1, 'Some'], [2, 'Effective']]))}
     </section>
 
-    <section class="form-sec">
+    <section class="card form-sec">
       <h2>Endgame and driving <small>max 15</small></h2>
       ${q('Midfield at the end', seg('park', [['no', 'Not in'], ['pushed', 'Got pushed out'], ['yes', 'In the Midfield']]))}
       ${q('Pushing strength', seg('push', [[1, 'Weak'], [2, 'Even'], [3, 'Strong']]))}
       ${q('Driver skill', seg('driver', rate5), '1 struggles, 5 smooth and fast')}
     </section>
 
-    <section class="form-sec">
+    <section class="card form-sec">
       <h2>Reliability <small>penalties</small></h2>
       <div class="checks">${check('died', 'Died or disconnected')}${check('tipped', 'Tipped over')}${check('broke', 'Mechanism broke')}${check('fouls', 'Fouls or DQ risk')}</div>
     </section>
 
-    <section class="form-sec">
+    <section class="card form-sec span2">
       <h2>Verdict</h2>
       ${q('Would we pick them?', seg('pick', [['first', 'First pick'], ['maybe', 'Maybe'], ['avoid', 'Avoid']]))}
       <label class="f">Notes<textarea id="notes" placeholder="Robot design, auton route, weaknesses, who drives"></textarea></label>
     </section>
+    </div>
 
     <div class="scorebar" role="region" aria-label="Score">
       <div class="sb-score">

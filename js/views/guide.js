@@ -1,12 +1,14 @@
 // #/guide - how the scouting score works (text moved over from the first version of the app).
 import { TIERS } from '../rubric.js';
 import { esc } from '../util.js';
+import { pageHead } from '../ui.js';
+import { icon } from '../icons.js';
 
 export function render(root) {
   root.innerHTML = `
   <div class="page narrow guide">
-    <a class="back" href="#/more">← More</a>
-    <h1>Rubric guide</h1>
+    <a class="back" href="#/more">${icon('back', 16)} More</a>
+    ${pageHead('Scoring', 'Rubric guide', 'How a sheet is scored out of 100, and what each level means.')}
     <section class="blk"><h2>How the score works</h2>
       <p>Each sheet scores one team in one match out of 100. A team's profile averages every sheet for that team, so scout as many of their matches as you can and do not round up.</p>
       <dl class="defs">

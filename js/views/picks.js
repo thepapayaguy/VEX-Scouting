@@ -3,8 +3,9 @@
 import * as store from '../store.js';
 import * as data from '../data.js';
 import { icon } from '../icons.js';
-import { ratingMeter } from '../charts.js';
+import { ratingChip } from '../charts.js';
 import { mean, esc, num, $, $$, debounce } from '../util.js';
+import { pageHead } from '../ui.js';
 
 // Default order score (higher is better). A simple, explainable blend:
 //   rating  : competitor 40, good 30, mid 18, weak 8, poor 0      (the notebook's judgement)
@@ -46,7 +47,7 @@ export function render(root) {
       <span class="rk mono">${dnp ? '' : rank}</span>
       <button class="pmain" type="button" data-toggle aria-pressed="${picked}" ${dnp ? 'disabled' : ''}>
         <span class="pl1"><span class="mono">${esc(n)}</span> <span class="nm">${esc(t.name || '')}</span></span>
-        <span class="pl2"><span class="mono">avg ${t.avg != null ? num(t.avg) : '–'}</span><span class="mono">skills ${t.skills?.total != null ? num(t.skills.total) : '–'}</span><span class="rt">${ratingMeter(t.rating)}${data.RATING_LABEL[t.rating] || ''}</span>${picked ? '<span class="tag">picked</span>' : ''}</span>
+        <span class="pl2"><span class="mono">avg ${t.avg != null ? num(t.avg) : '–'}</span><span class="mono">skills ${t.skills?.total != null ? num(t.skills.total) : '–'}</span>${ratingChip(t.rating)}${picked ? '<span class="tag">picked</span>' : ''}</span>
       </button>
       <span class="pbtns">
         ${kind === 'active' ? `<button class="ib" type="button" data-up aria-label="Move ${esc(n)} up">${icon('up', 18)}</button><button class="ib" type="button" data-down aria-label="Move ${esc(n)} down">${icon('down', 18)}</button>` : ''}
@@ -60,10 +61,9 @@ export function render(root) {
     const ranked = pl.order.filter(n => !pl.dnp.includes(n));
     const rank = n => ranked.indexOf(n) + 1;
     const active = pl.order.filter(isActive), picked = ranked.filter(n => pl.picked.includes(n)), dnp = pl.order.filter(n => pl.dnp.includes(n));
+    const resetBtns = confirmReset ? '<button class="btn sm danger" id="resetYes">Reset order</button> <button class="btn sm" id="resetNo">Keep</button>' : '<button class="btn sm" id="reset">Reset to default order</button>';
     root.innerHTML = `<div class="page narrow">
-      <div class="page-head"><h1>Pick list</h1>
-        <span>${confirmReset ? '<button class="btn sm primary" id="resetYes">Reset order</button> <button class="btn sm" id="resetNo">Keep</button>' : '<button class="btn sm" id="reset">Reset to default order</button>'}</span></div>
-      <p class="muted lede">Every team at Nationals except us. Drag the handle or use the arrows to reorder. Tap a team when another alliance picks it. Your list syncs to the squad.</p>
+      ${pageHead('Alliance selection', 'Pick list', 'Every team at Nationals except us. Drag the handle or use the arrows to reorder, and tap a team when another alliance picks it.', resetBtns)}
       <ol class="plist-active" id="active">${active.map(n => rowHTML(n, rank(n), 'active')).join('') || '<li class="empty">Everyone has been picked or removed.</li>'}</ol>
       ${picked.length ? `<h2 class="sec">Picked <small>${picked.length}</small></h2><ol class="plist-picked">${picked.map(n => rowHTML(n, rank(n), 'picked')).join('')}</ol>` : ''}
       <h2 class="sec">Do not pick <small>${dnp.length}</small></h2>
@@ -101,12 +101,13 @@ export function render(root) {
     let startPageY = ev.pageY, lastClientY = ev.clientY, raf = 0;
     row.classList.add('drag');
     // Move the row with the pointer; swap places in the DOM when it passes a neighbour's middle.
+    const gap = parseFloat(getComputedStyle(row).marginBottom) || 0; // rows are cards with a gap between them
     const update = pageY => {
       row.style.transform = `translateY(${pageY - startPageY}px)`;
       const mid = row.getBoundingClientRect().top + row.offsetHeight / 2;
       const next = row.nextElementSibling, prev = row.previousElementSibling;
-      if (next && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) { startPageY += next.offsetHeight; list.insertBefore(next, row); }
-      else if (prev && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { startPageY -= prev.offsetHeight; list.insertBefore(row, prev); }
+      if (next && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) { startPageY += next.offsetHeight + gap; list.insertBefore(next, row); }
+      else if (prev && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { startPageY -= prev.offsetHeight + gap; list.insertBefore(row, prev); }
       row.style.transform = `translateY(${pageY - startPageY}px)`;
     };
     // Scroll the page when the pointer is near the top or bottom edge.
