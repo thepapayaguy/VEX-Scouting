@@ -3,11 +3,12 @@ import * as store from '../store.js';
 import * as data from '../data.js';
 import { ratingChip, scatter } from '../charts.js';
 import { pageHead } from '../ui.js';
+import { icon } from '../icons.js';
 import { esc, $, $$, mean, num, debounce } from '../util.js';
 import { tierOf } from '../rubric.js';
 
 // Filter and sort choices live at module level so they survive a trip to a team page and back.
-const ui = { mode: 'list', region: 'All', rating: 'All', nationals: true, q: '', sort: 'rating', dir: -1 };
+const ui = { mode: 'list', region: 'All', rating: 'All', nationals: true, hidden: false, q: '', sort: 'rating', dir: -1 };
 
 export function render(root) {
   root.innerHTML = `
@@ -15,13 +16,14 @@ export function render(root) {
     ${pageHead('The field', 'Teams', 'Every Nationals team from our notebook, with our own sheets alongside.', `<div class="seg-tight" role="group" aria-label="View">
         <button type="button" data-mode="list" aria-pressed="false">List</button>
         <button type="button" data-mode="map" aria-pressed="false">Field map</button>
-      </div>`)}
+      </div><a class="btn primary" href="#/team/new" id="addTeam">${icon('plus', 18)} Add team</a>`)}
     <div class="filters">
       <label class="f search"><span class="sr">Search teams</span><input type="search" id="q" placeholder="Search number or name" autocomplete="off" value="${esc(ui.q)}"></label>
-      <label class="f"><span class="sr">Region</span><select id="region">${['All', ...data.REGIONS].map(r => `<option value="${r}" ${r === ui.region ? 'selected' : ''}>${r === 'All' ? 'All regions' : r}</option>`).join('')}</select></label>
+      <label class="f"><span class="sr">Region</span><select id="region">${['All', ...data.REGIONS, 'other'].map(r => `<option value="${r}" ${r === ui.region ? 'selected' : ''}>${r === 'All' ? 'All regions' : r === 'other' ? 'Other' : r}</option>`).join('')}</select></label>
       <label class="f"><span class="sr">Rating</span><select id="rating"><option value="All">All ratings</option>${Object.entries(data.RATING_LABEL).map(([k, l]) => `<option value="${k}" ${k === ui.rating ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f"><span class="sr">Sort by</span><select id="sort" aria-label="Sort by">${[['rating', 'Sort: rating'], ['avg', 'Sort: season average'], ['skills', 'Sort: skills'], ['number', 'Sort: team number']].map(([k, l]) => `<option value="${k}" ${k === ui.sort ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="check inline"><input type="checkbox" id="nat" ${ui.nationals ? 'checked' : ''}><span>At Nationals only</span></label>
+      <label class="check inline"><input type="checkbox" id="hid" ${ui.hidden ? 'checked' : ''}><span>Show hidden</span></label>
     </div>
     <p class="muted small" id="count" role="status" aria-live="polite"></p>
     <div id="body"></div>
@@ -35,7 +37,7 @@ export function render(root) {
   // Teams passing the current filters.
   function filtered() {
     const q = ui.q.trim().toLowerCase();
-    return data.teams.filter(t =>
+    return (ui.hidden ? data.allTeams : data.teams).filter(t =>
       (!ui.nationals || t.nationals !== false) &&
       (ui.region === 'All' || t.region === ui.region) &&
       (ui.rating === 'All' || t.rating === ui.rating) &&
@@ -63,7 +65,7 @@ export function render(root) {
         const meta = [t.region, t.avg != null ? `avg ${num(t.avg)}` : '', sk?.total != null ? `skills ${num(sk.total)}` : '', st.n ? `${st.n} sheet${st.n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
         return `<li><a class="trow ${t.us ? 'us' : ''}" href="#/team/${esc(t.number)}">
           <span class="c-num">${esc(t.number)}</span>
-          <span class="c-name">${esc(t.name || '–')}${t.us ? ' <span class="tag">us</span>' : ''}${t.nationals === false ? ' <span class="tag mute">not at Nationals</span>' : ''}</span>
+          <span class="c-name">${esc(t.name || '–')}${t.us ? ' <span class="tag">us</span>' : ''}${t.nationals === false ? ' <span class="tag mute">not at Nationals</span>' : ''}${t.hidden ? ' <span class="tag hid">hidden</span>' : ''}</span>
           <span class="c-meta">${esc(meta)}</span>
           <span class="c-reg">${esc(t.region || '')}</span>
           <span class="c-rate">${ratingChip(t.rating)}</span>
@@ -105,7 +107,7 @@ export function render(root) {
   function draw() {
     $$('[data-mode]', root).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === ui.mode)));
     const list = filtered();
-    $('#count', root).textContent = `${list.length} of ${data.teams.length} teams`;
+    $('#count', root).textContent = `${list.length} of ${(ui.hidden ? data.allTeams : data.teams).length} teams`;
     ro?.disconnect(); ro = null;
     if (!list.length) { body.innerHTML = '<p class="empty">No teams match these filters. Clear the search or untick At Nationals only.</p>'; return; }
     if (ui.mode === 'list') { body.innerHTML = listHTML(list); return; }
@@ -127,8 +129,9 @@ export function render(root) {
   $('#rating', root).addEventListener('change', e => { ui.rating = e.target.value; draw(); });
   $('#sort', root).addEventListener('change', e => { ui.sort = e.target.value; ui.dir = ui.sort === 'number' ? 1 : -1; draw(); });
   $('#nat', root).addEventListener('change', e => { ui.nationals = e.target.checked; draw(); });
+  $('#hid', root).addEventListener('change', e => { ui.hidden = e.target.checked; draw(); });
 
   draw();
-  const off = [store.on('entries', () => { if (ui.mode === 'list') draw(); })];
+  const off = [store.on('entries', () => { if (ui.mode === 'list') draw(); }), store.on('teams', draw)];
   return () => { ro?.disconnect(); off.forEach(f => f()); };
 }

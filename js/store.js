@@ -3,6 +3,7 @@
 // Firebase when sync is on. Remote changes come back in through the merge* functions,
 // which do not fire "local:*" events (so nothing is sent back out in a loop).
 import { CSV_COLS } from './rubric.js';
+import { mergeEditDocs, newerThan } from './edits.js';
 
 // Keep the original entries key so sheets saved by the first version still load.
 const KEY = {
@@ -11,6 +12,7 @@ const KEY = {
   picklist: 'scout69153C.picklist',
   plans: 'scout69153C.plans',
   hidden: 'scout69153C.hiddenBundled',
+  teamEdits: 'scout69153C.teamEdits',
 };
 
 // ---- tiny event emitter ----
@@ -18,13 +20,21 @@ const listeners = {};
 export const on = (ev, fn) => { (listeners[ev] ||= new Set()).add(fn); return () => listeners[ev].delete(fn); };
 export const emit = (ev, payload) => listeners[ev]?.forEach(fn => { try { fn(payload); } catch (e) { console.error(e); } });
 
+// ---- judges' read-only view ----
+// index.html sets html.judge before any module loads (link: #/judges). In that mode nothing is read
+// from or written to the judge's browser storage, and every save function below returns early.
+// The data shown comes from the committed snapshot (data/judge-snapshot.json, loaded in data.js).
+export const JUDGE = typeof document !== 'undefined' && document.documentElement.classList.contains('judge');
+
 // ---- safe localStorage ----
 export let storageOK = true;
 function read(key, fallback) {
+  if (JUDGE) return fallback;
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
   catch (e) { storageOK = false; return fallback; }
 }
 function write(key, value) {
+  if (JUDGE) return true;
   try { localStorage.setItem(key, JSON.stringify(value)); return true; }
   catch (e) { storageOK = false; return false; }
 }
@@ -38,6 +48,7 @@ export const entriesFor = team => entries.filter(e => e.team === team);
 
 // Save a sheet made on this phone. Returns false if the browser refused to store it.
 export function addEntry(doc) {
+  if (JUDGE) return false; // read-only judges' view
   entries.push(doc);
   const ok = write(KEY.entries, entries);
   emit('entries'); emit('local:entry', doc);
@@ -45,6 +56,7 @@ export function addEntry(doc) {
 }
 
 export function deleteEntry(id) {
+  if (JUDGE) return false; // read-only judges' view
   const e = entries.find(x => x.id === id);
   entries = entries.filter(x => x.id !== id);
   write(KEY.entries, entries);
@@ -123,6 +135,7 @@ const DEFAULTS = { theme: 'system', syncCode: '', scout: '', event: 'Nationals 2
 let settings = { ...DEFAULTS, ...read(KEY.settings, {}) };
 export const getSettings = () => settings;
 export function setSettings(patch) {
+  if (JUDGE) return false; // read-only judges' view
   settings = { ...settings, ...patch };
   write(KEY.settings, settings);
   emit('settings', settings);
@@ -133,6 +146,7 @@ export function setSettings(patch) {
 let picklist = read(KEY.picklist, null);
 export const getPicklist = () => picklist;
 export function setPicklist(next) {
+  if (JUDGE) return false; // read-only judges' view
   picklist = { ...next, updatedAt: Date.now() };
   write(KEY.picklist, picklist);
   emit('picklist'); emit('local:picklist', picklist);
@@ -151,11 +165,13 @@ export function mergeRemotePicklist(remote) {
 let plans = read(KEY.plans, {});
 export const getPlans = () => plans;
 export function savePlan(plan) {
+  if (JUDGE) return false; // read-only judges' view
   plans[plan.key] = plan;
   write(KEY.plans, plans);
   emit('plans'); emit('local:plan', plan);
 }
 export function deletePlan(key) {
+  if (JUDGE) return false; // read-only judges' view
   delete plans[key];
   write(KEY.plans, plans);
   emit('plans'); emit('local:planDelete', key);
@@ -169,3 +185,36 @@ export function mergeRemotePlans(upserts, removedKeys = []) {
   for (const k of removedKeys) if (plans[k]) { delete plans[k]; changed = true; }
   if (changed) { write(KEY.plans, plans); emit('plans'); }
 }
+
+// ---------------- team edits ----------------
+// One document per team number (see edits.js). Edits made here are saved on this phone first;
+// sync.js copies the changed fields to Firebase and merges teammates' edits back in.
+let teamEdits = read(KEY.teamEdits, {});
+if (!teamEdits || typeof teamEdits !== 'object' || Array.isArray(teamEdits)) teamEdits = {};
+export const getTeamEdits = () => teamEdits;
+export const getTeamEdit = number => teamEdits[number] || null;
+
+// `delta` holds only the fields just changed. It is merged into what is saved, and the delta
+// itself is what gets sent to Firebase.
+export function saveTeamEdit(delta) {
+  if (JUDGE) return false; // read-only judges' view
+  if (!delta?.number) return false;
+  teamEdits[delta.number] = mergeEditDocs(teamEdits[delta.number], delta);
+  const ok = write(KEY.teamEdits, teamEdits);
+  emit('teamEdits'); emit('local:teamEdit', delta);
+  return ok;
+}
+
+// Remote documents arrive here. Per-field latest wins; nothing is sent back out from here.
+export function mergeRemoteTeamEdits(list) {
+  let changed = false;
+  for (const doc of list) {
+    if (!doc || !doc.number) continue;
+    const merged = mergeEditDocs(teamEdits[doc.number], doc);
+    if (JSON.stringify(merged) !== JSON.stringify(teamEdits[doc.number])) { teamEdits[doc.number] = merged; changed = true; }
+  }
+  if (changed) { write(KEY.teamEdits, teamEdits); emit('teamEdits'); }
+  return changed;
+}
+// What this phone has that `remote` (a doc or null) lacks or has older. For sync.js.
+export const teamEditNewerThan = (number, remote) => newerThan(teamEdits[number], remote);

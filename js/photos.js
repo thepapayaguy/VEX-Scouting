@@ -47,6 +47,7 @@ export async function loadPhotos() {
 
 // Store a photo. local = true means "added on this phone", so sync should upload it.
 export async function setPhoto(team, dataUrl, { local = true } = {}) {
+  if (document.documentElement.classList.contains('judge')) return false; // read-only judges' view
   cache[team] = dataUrl;
   try { await tx('readwrite', s => s.put(dataUrl, team)); } catch (e) { /* keep the in-memory copy */ }
   emit('photos');

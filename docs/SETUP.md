@@ -36,7 +36,7 @@ Leave every other provider off.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only documents inside a squad's collections (entries, state, plans, photos).
+    // Only documents inside a squad's collections (entries, state, plans, photos, teamEdits).
     // There is no rule for /squads itself, so nobody can list the squad codes.
     match /squads/{code}/{collection}/{doc} {
       allow read, write: if request.auth != null;
@@ -118,6 +118,18 @@ To bundle photos with the app instead:
 
 ---
 
+## Judges' view (link and QR code for the notebook)
+
+Link: <https://thepapayaguy.github.io/VEX-Scouting/#/judges>. QR code: `brand/judges-qr.png` (it scans down to about 3 cm wide in print).
+
+- It opens a read-only copy of the app: an intro page, Home, Teams, profiles, the match planner and the pick list. There's no scouting, settings or editing, every save is blocked in code, and the judge's own browser storage isn't touched. A banner on every page says it's read-only and has an **Exit** button.
+- It shows everything the team sees, including ratings and "For us" notes. Anyone with the link can see them.
+- A judge's browser doesn't have your synced sheets, so the judges' view reads a published snapshot:
+  1. On a phone that has everyone's sheets synced, go to **More → Data → Export snapshot for judges**. This downloads `judge-snapshot.json`.
+  2. Commit it to the repo as `data/judge-snapshot.json`. On GitHub, open the `data` folder, choose **Add file → Upload files**, and replace the existing file.
+  3. Re-export and re-commit whenever you want judges to see newer data, for example each evening at Nationals.
+- **More → Data → Preview judges' view** shows exactly what judges will see. Exit returns to the normal app.
+
 ## Troubleshooting
 
 **The app is blank or says "The app did not start".** The message shows the error.
@@ -127,6 +139,15 @@ To bundle photos with the app instead:
 **Editing `js/firebase-config.js`.** Keep exactly one `export const firebaseConfig = ...` line. Two of them stops the app from starting.
 
 **Phones show an old version.** When online, the app always loads the newest files, so a reload is enough. Changing `VERSION` in `sw.js` also clears old offline copies; it's worth doing after big changes but isn't required.
+
+## Editing teams
+
+Anyone can correct a team inside the app: open a team on the Teams page and tap **Edit team**. You can change its name, school, region, whether it is at Nationals, the notebook text (rating, "What we've seen", "For us", awards, finish), the stats (average, highest match, skills) and its play style and risks. **Add team** on the Teams page adds a team that is not in the notebook, and **Hide team** on a team's page removes it from the Teams list, picks and match suggestions. Turn on **Show hidden** on the Teams page to find it again and tap **Restore team**.
+
+- **Syncing.** Edits are saved on the phone first and, when sync is on, copied to Firebase (`squads/{code}/teamEdits/{team number}`) so the whole team sees them. Each field is stored on its own with who changed it and when, so two people editing different fields of one team both keep their changes. If two people change the same field, the later change wins. The existing Firebase rules already cover `teamEdits`, so there is nothing new to publish.
+- **The edited marker.** An edited field shows a small orange dot with "Edited by <name> · <date>" and the notebook's original value. The Team edits card on the team page lists every change with a **Reset to notebook** button, and **Reset all edits** puts the whole team back. On the edit screen, each changed field has its own **Reset**.
+- **Making edits permanent.** On the More page, tap **Export team edits**. It copies and downloads `overrides-edits.json` in the same format as the `"teams"` section of `data/overrides.json`. Paste each team into that section (merge it into the team's entry if it already has one) and commit. Once committed, the edit and the file agree, so you can reset the edit in the app.
+- **Re-running the notebook importer** only rewrites `data/teams.json`. It does not touch `data/overrides.json` or the edits in Firebase and on the phones, so app edits survive and still win over the new notebook text.
 
 ## Keeping the notebook data current
 

@@ -5,6 +5,9 @@ import * as re from '../vexevents.js';
 import * as data from '../data.js';
 import { esc, $, copyText, download } from '../util.js';
 import { pageHead, markSVG } from '../ui.js';
+import { editedTeamCount, toOverridesJSON } from '../edits.js';
+
+const editsText = () => { const n = editedTeamCount(store.getTeamEdits()); return n ? `${n} team${n === 1 ? ' has' : 's have'} been edited in the app.` : 'No teams have been edited in the app yet.'; };
 
 export function render(root) {
   const s = store.getSettings();
@@ -49,6 +52,16 @@ export function render(root) {
       <label class="f">Add a teammate's code<textarea id="code" placeholder="Paste a code that starts with SCOUT1:"></textarea></label>
       <div class="row-btns"><button class="btn" id="importBtn" type="button">Add to this phone</button></div>
       <p class="status" id="dataMsg" role="status" aria-live="polite"></p>
+      <h3 class="sub-h">Team edits</h3>
+      <p class="muted" id="editCount">${editsText()}</p>
+      <div class="row-btns"><button class="btn" id="exportEdits" type="button">Export team edits</button></div>
+      <p class="muted small">Copies the edits and downloads <code>overrides-edits.json</code>. To make them permanent, paste each team into the <code>"teams"</code> section of <code>data/overrides.json</code> (merge it into the team's entry if it already has one) and commit.</p>
+      <textarea id="editsOut" readonly hidden aria-label="Team edits JSON"></textarea>
+      <p class="status" id="editsMsg" role="status" aria-live="polite"></p>
+      <h3 class="sub-h">Judges' view</h3>
+      <p class="muted">The read-only link for judges (<code>#/judges</code>) shows the data in <code>data/judge-snapshot.json</code>. Export it from a phone that has everyone's sheets synced, then commit it to the repo under that name.</p>
+      <div class="row-btns"><button class="btn" id="exportSnap" type="button">Export snapshot for judges</button> <a class="btn" href="#/judges" id="openJudges">Preview judges' view</a></div>
+      <p class="status" id="snapMsg" role="status" aria-live="polite"></p>
     </section>
 
     <section class="blk">
@@ -139,6 +152,32 @@ export function render(root) {
     download('scouting.csv', store.toCSV(), 'text/csv');
   });
 
+  // ---- team edits ----
+  $('#exportEdits', root).addEventListener('click', async () => {
+    const out = toOverridesJSON(store.getTeamEdits(), data.baseList());
+    if (!Object.keys(out.teams).length) { say('#editsMsg', 'Nothing to export yet. Edit a team first.'); return; }
+    const json = JSON.stringify(out, null, 1), box = $('#editsOut', root);
+    box.value = json; box.hidden = false;
+    download('overrides-edits.json', json, 'application/json');
+    try { await copyText(json); say('#editsMsg', `Copied and downloaded ${Object.keys(out.teams).length} team${Object.keys(out.teams).length === 1 ? '' : 's'}.`); }
+    catch (e) { box.focus(); box.select(); say('#editsMsg', 'Downloaded. The JSON is also in the box above if you need to copy it.'); }
+  });
+  const offEdits = store.on('teamEdits', () => { $('#editCount', root).textContent = editsText(); });
+
+  // ---- judges' snapshot: everything the judges' view shows, minus anything per-phone ----
+  $('#exportSnap', root).addEventListener('click', () => {
+    const entries = store.getEntries().filter(e => e.source !== 'video').map(({ mine, ...e }) => e); // video sheets ship separately
+    const snap = { generated: new Date().toISOString(), entries, teamEdits: store.getTeamEdits(), picklist: store.getPicklist(), plans: store.getPlans() };
+    download('judge-snapshot.json', JSON.stringify(snap, null, 1), 'application/json');
+    say('#snapMsg', `Downloaded judge-snapshot.json with ${entries.length} sheet${entries.length === 1 ? '' : 's'}. Commit it as data/judge-snapshot.json.`);
+  });
+  // Preview opens judges' mode in this tab (Exit returns here).
+  $('#openJudges', root).addEventListener('click', e => {
+    e.preventDefault();
+    try { sessionStorage.setItem('braced.judge', '1'); } catch (er) { /* ignore */ }
+    location.hash = '#/judges'; location.reload();
+  });
+
   // ---- welcome screen ----
   $('#welcomeAgain', root).addEventListener('click', () => import('./onboarding.js').then(m => m.open()));
 
@@ -149,5 +188,6 @@ export function render(root) {
     root.querySelectorAll('[data-theme]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   });
 
-  return store.on('sync', showSync);
+  const offSync = store.on('sync', showSync);
+  return () => { offSync(); offEdits(); };
 }
