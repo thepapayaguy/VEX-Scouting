@@ -89,7 +89,22 @@ function rebuild() {
 store.on('teamEdits', () => { if (baseTeams.size) { rebuild(); store.emit('teams'); } });
 
 // Resolves when the data is merged. Views await this before drawing.
-export const ready = load().catch(err => { console.error('Could not load team data', err); return []; });
+// Judges' view: load the team's published snapshot (sheets, team edits, pick list, plans) into
+// memory before any page draws. Export it from More > Data on a team phone and commit it.
+async function loadSnapshot() {
+  if (!store.JUDGE) return;
+  try {
+    const snap = await getJSON('data/judge-snapshot.json');
+    store.mergeRemoteEntries(snap.entries || []);
+    store.mergeRemoteTeamEdits(Object.values(snap.teamEdits || {}));
+    if (snap.picklist) store.mergeRemotePicklist(snap.picklist);
+    store.mergeRemotePlans(Object.values(snap.plans || {}));
+    if (snap.generated) snapshotInfo = { generated: snap.generated, sheets: (snap.entries || []).length };
+  } catch (e) { /* no snapshot published yet: notebook data only */ }
+}
+export let snapshotInfo = null;
+
+export const ready = load().then(async t => { await loadSnapshot(); return t; }).catch(err => { console.error('Could not load team data', err); return []; });
 
 // Sheets filled in from match videos ship with the app (see docs/VIDEO-SCOUTING.md).
 getJSON('data/video-sheets.json').then(d => mergeBundled(d.sheets)).catch(() => { /* file optional */ });

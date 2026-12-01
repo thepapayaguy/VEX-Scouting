@@ -3,7 +3,7 @@
 // next load and the app still opens with no signal. Fonts are cache-first.
 // Firebase and VEX Events requests are never cached.
 // Bumping VERSION clears old caches (worth doing after big changes, not required).
-const VERSION = 'v8';
+const VERSION = 'v9';
 const SHELL = `scout-shell-${VERSION}`;
 const DATA = `scout-data-${VERSION}`;
 const FONTS = `scout-fonts-${VERSION}`;
@@ -12,7 +12,7 @@ const SHELL_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/ui.js', 'js/install.js', 'js/util.js', 'js/icons.js', 'js/rubric.js', 'js/store.js', 'js/photos.js', 'js/data.js', 'js/edits.js', 'js/strategy.js',
   'js/charts.js', 'js/sync.js', 'js/vexevents.js', 'js/firebase-config.js',
-  'js/views/home.js', 'js/views/onboarding.js', 'js/views/scout.js', 'js/views/teams.js', 'js/views/team.js', 'js/views/edit.js', 'js/views/match.js', 'js/views/picks.js', 'js/views/more.js', 'js/views/guide.js',
+  'js/views/home.js', 'js/views/onboarding.js', 'js/views/scout.js', 'js/views/teams.js', 'js/views/team.js', 'js/views/edit.js', 'js/views/match.js', 'js/views/picks.js', 'js/views/more.js', 'js/views/guide.js', 'js/views/judges.js',
   'icons/icon.svg', 'icons/icon-maskable.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'brand/mark.svg', 'brand/mark-on-light.svg',
   'data/teams.json', 'data/overrides.json',

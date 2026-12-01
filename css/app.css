@@ -694,3 +694,34 @@ h1 .ed-dot { width: 10px; height: 10px; }
 .editbar .eb-msg:empty { display: none; }
 .editbar .btn { flex: 1 1 96px; }
 @media (min-width: 600px) { .editbar .btn { flex: 0 0 auto; } }
+
+/* ---- judges' read-only view (html.judge, set from the #/judges link) ---- */
+.judge-bar { display: none; }
+html.judge .judge-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--orange-soft); color: var(--ink); font-size: 13px; border-bottom: 1px solid var(--line); }
+html.judge .judge-bar button { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: var(--surface); color: var(--ink); font: 500 13px var(--font); cursor: pointer; }
+.nav-note { margin: 0 8px 8px; font-size: 12px; color: rgba(255, 255, 255, .78); }
+html.judge .nav-foot .pill { cursor: pointer; background: transparent; font: inherit; font-size: 13px; }
+/* Hide everything that would change data. store.js also blocks the saves themselves. */
+html.judge :is(.top-gear, .top .pill[data-sync], #save, #savePlan, [data-rm], [data-del], [data-ask], #addPhoto,
+  #editBtn, #hide, #hideYes, #restore, #addTeam, #reset, #resetYes, [data-reset], [data-reset-field], [data-reset-all], .ed-tools, .grip, .grip-sp, .pbtns) { display: none !important; }
+html.judge .prow [data-toggle], html.judge .pnote { pointer-events: none; }
+html.judge .pnote:placeholder-shown { display: none; }
+/* Intro page */
+.jg-hero { margin-top: 0; }
+.jg-hero h2 { max-width: 28ch; }
+.jg-points { margin: 0; padding-left: 20px; list-style: disc; display: grid; gap: 6px; font-size: 15px; color: rgba(255, 255, 255, .92); max-width: 70ch; }
+.jg-meta { font-size: 13px; color: rgba(255, 255, 255, .8); }
+.jg-grid { display: grid; gap: 12px; margin-top: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .jg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .jg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.jg-grid .card { margin-top: 0; }
+.jg-link { display: flex; gap: 14px; align-items: flex-start; text-decoration: none; color: var(--ink); transition: transform .12s, border-color .12s; }
+.jg-link:hover { border-color: var(--brand); }
+.jg-link:active { transform: scale(.98); }
+.jg-link > svg { flex: none; color: var(--brand); margin-top: 2px; }
+.jg-link b { display: block; font-weight: 600; margin-bottom: 4px; }
+.jg-link .muted { display: block; font-size: 14px; }
+.jg-flow { margin: 0; padding-left: 22px; list-style: decimal; display: grid; gap: 8px; }
+.jg-points li::marker { color: var(--orange); }
+.jg-flow li::marker { font-family: var(--mono); color: var(--muted); }
+.judges .card > .muted:last-child { margin-top: 14px; font-size: 13px; }

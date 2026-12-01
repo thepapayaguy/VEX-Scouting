@@ -118,6 +118,18 @@ To bundle photos with the app instead:
 
 ---
 
+## Judges' view (link and QR code for the notebook)
+
+Link: <https://thepapayaguy.github.io/VEX-Scouting/#/judges>. QR code: `brand/judges-qr.png` (it scans down to about 3 cm wide in print).
+
+- It opens a read-only copy of the app: an intro page, Home, Teams, profiles, the match planner and the pick list. There's no scouting, settings or editing, every save is blocked in code, and the judge's own browser storage isn't touched. A banner on every page says it's read-only and has an **Exit** button.
+- It shows everything the team sees, including ratings and "For us" notes. Anyone with the link can see them.
+- A judge's browser doesn't have your synced sheets, so the judges' view reads a published snapshot:
+  1. On a phone that has everyone's sheets synced, go to **More → Data → Export snapshot for judges**. This downloads `judge-snapshot.json`.
+  2. Commit it to the repo as `data/judge-snapshot.json`. On GitHub, open the `data` folder, choose **Add file → Upload files**, and replace the existing file.
+  3. Re-export and re-commit whenever you want judges to see newer data, for example each evening at Nationals.
+- **More → Data → Preview judges' view** shows exactly what judges will see. Exit returns to the normal app.
+
 ## Troubleshooting
 
 **The app is blank or says "The app did not start".** The message shows the error.

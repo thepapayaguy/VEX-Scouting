@@ -9,7 +9,14 @@ import { esc, $, $$, prefersReducedMotion } from './util.js';
 import { markSVG, pageSkeleton, vibrate } from './ui.js';
 
 // The five tabs. Settings (More) is the gear on phones and sits at the bottom of the sidebar on wide screens.
-const NAV = [
+const JUDGE = store.JUDGE; // read-only judges' view (see store.js)
+const NAV = JUDGE ? [
+  { id: 'judges', label: 'About', icon: 'info' },
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'teams', label: 'Teams', icon: 'teams' },
+  { id: 'match', label: 'Match', icon: 'match' },
+  { id: 'picks', label: 'Picks', icon: 'picks' },
+] : [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'scout', label: 'Scout', icon: 'scout' },
   { id: 'teams', label: 'Teams', icon: 'teams' },
@@ -26,9 +33,12 @@ const VIEWS = {
   picks: () => import('./views/picks.js'),
   more: () => import('./views/more.js'),
   guide: () => import('./views/guide.js'),
+  judges: () => import('./views/judges.js'),
 };
+// Pages a judge cannot open: they only exist to change data.
+const JUDGE_BLOCKED = new Set(['scout', 'more']);
 const NAV_FOR = { team: 'teams', guide: 'more' }; // which tab is lit for sub-pages
-const TITLES = { home: 'Home', scout: 'Scout', teams: 'Teams', team: 'Team', match: 'Match planner', picks: 'Pick list', more: 'More', guide: 'Rubric guide' };
+const TITLES = { home: 'Home', scout: 'Scout', teams: 'Teams', team: 'Team', match: 'Match planner', picks: 'Pick list', more: 'More', guide: 'Rubric guide', judges: 'For judges' };
 const PRODUCT = 'Braced Scouting';
 
 const root = $('#view');
@@ -42,14 +52,20 @@ function drawNav() {
   $('#nav').innerHTML =
     `<div class="nav-brand">${markSVG('')}<div><div class="nav-word">Braced</div><div class="nav-sub">69153C · Scouting</div></div></div>` +
     NAV.map(item).join('') +
-    `<div class="nav-foot">${item({ id: 'more', label: 'More', icon: 'gear' })}<a class="pill" data-sync href="#/more" aria-live="polite">Sync off</a></div>`;
+    (JUDGE
+      ? `<div class="nav-foot"><p class="nav-note">Read-only view for judges</p><button class="pill" type="button" data-judge-exit>Exit judges' view</button></div>`
+      : `<div class="nav-foot">${item({ id: 'more', label: 'More', icon: 'gear' })}<a class="pill" data-sync href="#/more" aria-live="polite">Sync off</a></div>`);
   $('#topGear').innerHTML = icon('gear', 22);
 }
 
 function parseHash() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  const name = VIEWS[parts[0]] ? parts[0] : 'home';
-  return { name, args: parts.slice(1) };
+  let name = VIEWS[parts[0]] ? parts[0] : (JUDGE ? 'judges' : 'home');
+  let args = parts.slice(1);
+  // Judges: no scouting, settings, editing or adding teams.
+  if (JUDGE && (JUDGE_BLOCKED.has(name) || (name === 'team' && (args[0] === 'new' || args[1] === 'edit')))) { name = 'judges'; args = []; }
+  if (!JUDGE && name === 'judges') name = 'home';
+  return { name, args };
 }
 
 // Swap the page body. Browsers with the View Transitions API crossfade and slide it;
@@ -117,6 +133,7 @@ function hideSplash() {
 }
 
 async function firstRouteDone() {
+  if (JUDGE) { hideSplash(); return; } // judges skip the welcome screen
   try {
     const ob = await import('./views/onboarding.js');
     if (ob.shouldShow()) ob.open(); // opens under the splash, so the splash fades into it
@@ -141,7 +158,22 @@ function drawPill() {
   $$('[data-sync]').forEach(p => { p.textContent = text; p.dataset.state = s.state; p.title = s.error || ''; });
 }
 
+// ---- judges' view banner and exit ----
+function setupJudge() {
+  const bar = document.createElement('div');
+  bar.className = 'judge-bar';
+  bar.innerHTML = `<span><b>Judges' view</b> · read-only. Nothing here can be changed or saved.</span><button type="button" data-judge-exit>Exit</button>`;
+  $('.main').prepend(bar);
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-judge-exit]')) return;
+    try { sessionStorage.removeItem('braced.judge'); } catch (er) { /* ignore */ }
+    location.replace(location.pathname + '#/home');
+    location.reload();
+  });
+}
+
 // ---- start ----
+if (JUDGE) setupJudge();
 drawNav();
 applyTheme();
 drawPill();
@@ -151,10 +183,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 addEventListener('hashchange', route);
 // Short buzz on primary buttons where the browser allows it.
 document.addEventListener('click', e => { if (e.target.closest('.btn.primary, [data-haptic]')) vibrate(10); });
-if (!location.hash) location.replace('#/home');
+if (!location.hash) location.replace(JUDGE ? '#/judges' : '#/home');
 route();
 loadPhotos();
-sync.init();
+if (!JUDGE) sync.init(); // judges never connect to the team's Firebase
 
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker not registered', e)));
