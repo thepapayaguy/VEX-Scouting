@@ -1,7 +1,8 @@
 // #/teams - the Nationals field as a dense list or a scatter plot (field map).
 import * as store from '../store.js';
 import * as data from '../data.js';
-import { ratingMeter, scatter } from '../charts.js';
+import { ratingChip, scatter } from '../charts.js';
+import { pageHead } from '../ui.js';
 import { esc, $, $$, mean, num, debounce } from '../util.js';
 import { tierOf } from '../rubric.js';
 
@@ -11,17 +12,15 @@ const ui = { mode: 'list', region: 'All', rating: 'All', nationals: true, q: '',
 export function render(root) {
   root.innerHTML = `
   <div class="page">
-    <div class="page-head">
-      <h1>Teams</h1>
-      <div class="seg-tight" role="group" aria-label="View">
+    ${pageHead('The field', 'Teams', 'Every Nationals team from our notebook, with our own sheets alongside.', `<div class="seg-tight" role="group" aria-label="View">
         <button type="button" data-mode="list" aria-pressed="false">List</button>
         <button type="button" data-mode="map" aria-pressed="false">Field map</button>
-      </div>
-    </div>
+      </div>`)}
     <div class="filters">
       <label class="f search"><span class="sr">Search teams</span><input type="search" id="q" placeholder="Search number or name" autocomplete="off" value="${esc(ui.q)}"></label>
-      <label class="f"><span class="sr">Region</span><select id="region">${['All', ...data.REGIONS].map(r => `<option ${r === ui.region ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+      <label class="f"><span class="sr">Region</span><select id="region">${['All', ...data.REGIONS].map(r => `<option value="${r}" ${r === ui.region ? 'selected' : ''}>${r === 'All' ? 'All regions' : r}</option>`).join('')}</select></label>
       <label class="f"><span class="sr">Rating</span><select id="rating"><option value="All">All ratings</option>${Object.entries(data.RATING_LABEL).map(([k, l]) => `<option value="${k}" ${k === ui.rating ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="f"><span class="sr">Sort by</span><select id="sort" aria-label="Sort by">${[['rating', 'Sort: rating'], ['avg', 'Sort: season average'], ['skills', 'Sort: skills'], ['number', 'Sort: team number']].map(([k, l]) => `<option value="${k}" ${k === ui.sort ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="check inline"><input type="checkbox" id="nat" ${ui.nationals ? 'checked' : ''}><span>At Nationals only</span></label>
     </div>
     <p class="muted small" id="count" role="status" aria-live="polite"></p>
@@ -31,6 +30,7 @@ export function render(root) {
 
   const body = $('#body', root);
   let ro = null;
+  let animateMap = ui.mode === 'map'; // true until the dots have animated in once
 
   // Teams passing the current filters.
   function filtered() {
@@ -55,27 +55,29 @@ export function render(root) {
   function listHTML(list) {
     const key = sorters[ui.sort], dir = ui.dir;
     const rows = [...list].sort((a, b) => (b.us ? 1 : 0) - (a.us ? 1 : 0) || (key(a) > key(b) ? dir : key(a) < key(b) ? -dir : 0) || (b.avg || 0) - (a.avg || 0));
-    const th = (k, label, cls = '') => `<th class="${cls}" aria-sort="${ui.sort === k ? (ui.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="thbtn" data-sort="${k}">${label}${ui.sort === k ? `<span aria-hidden="true">${ui.dir > 0 ? ' ↑' : ' ↓'}</span>` : ''}</button></th>`;
-    return `<div class="tablewrap"><table class="grid-table">
-      <thead><tr>${th('number', 'Team')}<th>Name</th><th>Region</th>${th('rating', 'Rating')}${th('avg', 'Avg', 'r')}${th('skills', 'Skills', 'r')}<th class="r">Our sheets</th></tr></thead>
-      <tbody>${rows.map(t => {
+    const th = (k, label, cls = '') => `<span class="${cls}" aria-sort="${ui.sort === k ? (ui.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="thbtn" data-sort="${k}">${label}${ui.sort === k ? `<span aria-hidden="true">${ui.dir > 0 ? ' ↑' : ' ↓'}</span>` : ''}</button></span>`;
+    // Phones show two-line cards; from 760px the same rows line up as columns under a sortable header.
+    return `<div class="thead">${th('number', 'Team')}<span>Name</span><span>Region</span>${th('rating', 'Rating')}${th('avg', 'Avg', 'r')}${th('skills', 'Skills', 'r')}<span class="r">Our sheets</span></div>
+      <ul class="tlist">${rows.map(t => {
         const st = sheetStats(t.number), sk = t.skills;
-        return `<tr class="${t.us ? 'us' : ''}" data-team="${esc(t.number)}">
-          <td class="num"><a href="#/team/${esc(t.number)}">${esc(t.number)}</a></td>
-          <td class="nm">${esc(t.name || '–')}${t.us ? ' <span class="tag">us</span>' : ''}${t.nationals === false ? ' <span class="tag mute">not at Nationals</span>' : ''}</td>
-          <td class="muted">${esc(t.region || '')}</td>
-          <td>${t.rating ? `<span class="rt">${ratingMeter(t.rating)}<span>${data.RATING_LABEL[t.rating]}</span></span>${t.ratingNote ? `<span class="faint"> ${esc(t.ratingNote)}</span>` : ''}` : '<span class="faint">–</span>'}</td>
-          <td class="r mono">${t.avg != null ? num(t.avg) : '<span class="faint">–</span>'}</td>
-          <td class="r mono">${sk?.total != null ? num(sk.total) : '<span class="faint">–</span>'}${sk && (sk.driver != null || sk.prog != null) ? `<span class="faint dp"> ${num(sk.driver ?? 0)}/${num(sk.prog ?? 0)}</span>` : ''}</td>
-          <td class="r mono">${st.n ? `${st.n}<span class="faint dp"> · ${num(st.avg)} ${esc(tierOf(st.avg))}</span>` : '<span class="faint">–</span>'}</td></tr>`;
-      }).join('')}</tbody></table></div>`;
+        const meta = [t.region, t.avg != null ? `avg ${num(t.avg)}` : '', sk?.total != null ? `skills ${num(sk.total)}` : '', st.n ? `${st.n} sheet${st.n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+        return `<li><a class="trow ${t.us ? 'us' : ''}" href="#/team/${esc(t.number)}">
+          <span class="c-num">${esc(t.number)}</span>
+          <span class="c-name">${esc(t.name || '–')}${t.us ? ' <span class="tag">us</span>' : ''}${t.nationals === false ? ' <span class="tag mute">not at Nationals</span>' : ''}</span>
+          <span class="c-meta">${esc(meta)}</span>
+          <span class="c-reg">${esc(t.region || '')}</span>
+          <span class="c-rate">${ratingChip(t.rating)}</span>
+          <span class="c-avg r">${t.avg != null ? num(t.avg) : '<span class="faint">–</span>'}</span>
+          <span class="c-skills r">${sk?.total != null ? num(sk.total) : '<span class="faint">–</span>'}${sk && (sk.driver != null || sk.prog != null) ? `<span class="dp"> ${num(sk.driver ?? 0)}/${num(sk.prog ?? 0)}</span>` : ''}</span>
+          <span class="c-sheets r">${st.n ? `${st.n}<span class="dp"> · ${num(st.avg)} ${esc(tierOf(st.avg))}</span>` : '<span class="faint">–</span>'}</span></a></li>`;
+      }).join('')}</ul>`;
   }
 
   function mapHTML() {
-    return `<div class="mapwrap"><div class="maptip" id="tip" hidden></div><div id="chart"></div></div>
+    return `<div class="card mapcard"><div class="mapwrap"><div class="maptip" id="tip" hidden></div><div id="chart"></div></div>
       <div class="legend" aria-label="Dot shade shows rating">${['competitor', 'good', 'mid', 'bad', 'poor'].map(r => `<span><i class="sw r${data.RATING_RANK[r]}"></i>${data.RATING_LABEL[r]}</span>`).join('')}<span><i class="sw us"></i>Us</span></div>
-      <p class="caption">Up and right is better: higher season average and higher programming skill. Teams near the top left score well in matches but have a weak auton. Tap a dot for the team page.</p>
-      <details class="field-read"><summary>Read of the field from the notebook</summary>
+      <p class="caption">Up and right is better: higher season average and higher programming skill. Teams near the top left score well in matches but have a weak auton. Tap a dot for the team page.</p></div>
+      <details class="card field-read"><summary>Read of the field from the notebook</summary>
         ${['SA', 'AUS'].map(k => (data.sections[k]?.field || []).length ? `<h3>${k === 'SA' ? 'South Australia' : 'Interstate'}</h3>${data.sections[k].field.map(p => `<p>${esc(p)}</p>`).join('')}` : '').join('')}
       </details>`;
   }
@@ -83,7 +85,8 @@ export function render(root) {
   function drawChart(list) {
     const el = $('#chart', root); if (!el) return;
     const w = Math.max(300, Math.floor(el.clientWidth || 600));
-    el.innerHTML = scatter(list, { width: w });
+    el.innerHTML = scatter(list, { width: w, animate: animateMap });
+    animateMap = false; // dots scale in once per visit to the map, not on every resize or filter
     const tip = $('#tip', root);
     $$('.pt', el).forEach(g => {
       g.addEventListener('pointerenter', e => {
@@ -115,15 +118,14 @@ export function render(root) {
 
   root.addEventListener('click', e => {
     const m = e.target.closest('[data-mode]');
-    if (m) { ui.mode = m.dataset.mode; draw(); return; }
+    if (m) { if (m.dataset.mode === 'map' && ui.mode !== 'map') animateMap = true; ui.mode = m.dataset.mode; draw(); return; }
     const s = e.target.closest('[data-sort]');
-    if (s) { const k = s.dataset.sort; ui.dir = ui.sort === k ? -ui.dir : (k === 'number' ? 1 : -1); ui.sort = k; draw(); return; }
-    const tr = e.target.closest('tr[data-team]');
-    if (tr && !e.target.closest('a')) location.hash = '#/team/' + encodeURIComponent(tr.dataset.team);
+    if (s) { const k = s.dataset.sort; ui.dir = ui.sort === k ? -ui.dir : (k === 'number' ? 1 : -1); ui.sort = k; $('#sort', root).value = k; draw(); return; }
   });
   $('#q', root).addEventListener('input', debounce(e => { ui.q = e.target.value; draw(); }, 120));
   $('#region', root).addEventListener('change', e => { ui.region = e.target.value; draw(); });
   $('#rating', root).addEventListener('change', e => { ui.rating = e.target.value; draw(); });
+  $('#sort', root).addEventListener('change', e => { ui.sort = e.target.value; ui.dir = ui.sort === 'number' ? 1 : -1; draw(); });
   $('#nat', root).addEventListener('change', e => { ui.nationals = e.target.checked; draw(); });
 
   draw();

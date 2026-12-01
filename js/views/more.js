@@ -4,6 +4,7 @@ import * as sync from '../sync.js';
 import * as re from '../vexevents.js';
 import * as data from '../data.js';
 import { esc, $, copyText, download } from '../util.js';
+import { pageHead, markSVG } from '../ui.js';
 
 export function render(root) {
   const s = store.getSettings();
@@ -11,8 +12,9 @@ export function render(root) {
   const mine = entries.filter(e => e.mine).length;
 
   root.innerHTML = `
-  <div class="page narrow more">
-    <h1>More</h1>
+  <div class="page">
+    ${pageHead('Settings', 'More', 'Sync, VEX Events, your sheets and how the app looks.')}
+    <div class="more">
 
     <section class="blk" id="sync">
       <h2>Sync</h2>
@@ -62,10 +64,13 @@ export function render(root) {
       <p><a class="btn" href="#/guide">Open the rubric guide</a></p>
     </section>
 
-    <section class="blk">
+    <section class="blk" id="about">
       <h2>About</h2>
+      <div class="about">${markSVG('')}<div><div class="about-word">Braced</div><div class="about-num">69153C</div></div></div>
       <p>This is the scouting tool for team 69153C Braced. Team facts come from our engineering notebook: a script turns the notebook into <code>data/teams.json</code>, and a hand-edited file adds our own play-style ratings and photos. Scouting sheets, pick lists and plans are saved on each phone first and copied to Firebase when sync is on, so everyone sees the same data. The VEX Events schedule only fills in the match planner. Nothing here is sent anywhere unless you set up sync or a VEX Events key.</p>
+      <div class="row-btns"><button class="btn" id="welcomeAgain" type="button">Show welcome again</button></div>
     </section>
+    </div>
   </div>`;
 
   const say = (id, t) => { $(id, root).textContent = t; };
@@ -133,6 +138,9 @@ export function render(root) {
     if (!store.getEntries().length) { say('#dataMsg', 'No sheets to download yet.'); return; }
     download('scouting.csv', store.toCSV(), 'text/csv');
   });
+
+  // ---- welcome screen ----
+  $('#welcomeAgain', root).addEventListener('click', () => import('./onboarding.js').then(m => m.open()));
 
   // ---- theme ----
   root.addEventListener('click', e => {

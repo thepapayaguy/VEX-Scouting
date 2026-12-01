@@ -5,6 +5,7 @@ import * as data from '../data.js';
 import * as re from '../vexevents.js';
 import { strength, allianceExpected, recommend } from '../strategy.js';
 import { icon } from '../icons.js';
+import { pageHead, skeleton } from '../ui.js';
 import { esc, $, $$, num, normTeam, debounce } from '../util.js';
 
 // Planner state is module-level so it survives a trip to a team page and back.
@@ -21,10 +22,16 @@ export function render(root) {
     const partner = sessionStorage.getItem('match.partner');
     if (partner) { m.red = [ourNumber(), partner]; m.blue = ['', '']; m.match = ''; sessionStorage.removeItem('match.partner'); }
   } catch (e) { /* ignore */ }
+  // Coming from the Home dashboard ("Open plan"): fill in the next scheduled match.
+  try {
+    const pre = JSON.parse(sessionStorage.getItem('match.prefill') || 'null');
+    if (pre) { m.match = pre.name || ''; m.elim = !!pre.elim; m.red = [pre.red?.[0] || '', pre.red?.[1] || '']; m.blue = [pre.blue?.[0] || '', pre.blue?.[1] || '']; sessionStorage.removeItem('match.prefill'); }
+  } catch (e) { /* ignore */ }
 
   root.innerHTML = `
   <div class="page">
-    <h1>Match planner</h1>
+    ${pageHead('Strategy', 'Match planner', 'Pick four teams and get expected scores and a short game plan.')}
+    <div class="m-layout">
     <section class="blk" id="schedule"></section>
 
     <section class="blk" id="planner">
@@ -46,6 +53,7 @@ export function render(root) {
 
     <div id="out"></div>
     <section class="blk" id="saved"></section>
+    </div>
     <datalist id="mTeams">${data.teams.map(t => `<option value="${esc(t.number)}" label="${esc(t.name)}"></option>`).join('')}</datalist>
   </div>`;
 
@@ -58,7 +66,7 @@ export function render(root) {
       box.innerHTML = `<h2>Our matches</h2><p class="muted">Add a VEX Events key and event on the <a href="#/more">More page</a> to list our schedule here. You can always enter a match by hand below.</p>`;
       return;
     }
-    box.innerHTML = `<h2>Our matches <small>${esc(s.reEventName || s.reSku)}</small></h2><p class="muted" role="status">Loading schedule…</p>`;
+    box.innerHTML = `<h2>Our matches <small>${esc(s.reEventName || s.reSku)}</small></h2><div role="status" aria-label="Loading schedule">${skeleton(3)}</div>`;
     try {
       const teamId = await re.ourTeamId(ourNumber());
       const r = await re.ourMatchesAll(s.reEventId, s.reDivisions, teamId);
@@ -69,7 +77,7 @@ export function render(root) {
         ${r.list.length ? `<ul class="mlist">${r.list.map((x, i) => `<li><button type="button" class="mrow" data-i="${i}">
           <span class="mn mono">${esc(x.name)}</span><span class="mt">${esc(when(x.scheduled))}</span>
           <span class="mal"><span class="al red">${x.red.map(esc).join(' ')}</span> <span class="faint">v</span> <span class="al blue">${x.blue.map(esc).join(' ')}</span></span>
-          ${x.redScore != null && x.blueScore != null && (x.redScore || x.blueScore) ? `<span class="mono small muted">${x.redScore}–${x.blueScore}</span>` : ''}</button></li>`).join('')}</ul>` : '<p class="muted">No matches listed for our team yet. The schedule is usually posted before the event starts.</p>'}`;
+          ${x.redScore != null && x.blueScore != null && (x.redScore || x.blueScore) ? `<span class="msc mono small muted">${x.redScore}–${x.blueScore}</span>` : ''}</button></li>`).join('')}</ul>` : '<p class="muted">No matches listed for our team yet. The schedule is usually posted before the event starts.</p>'}`;
       $$('.mrow', box).forEach(b => b.addEventListener('click', () => {
         const x = r.list[Number(b.dataset.i)];
         m.match = x.name; m.elim = x.elim; m.red = [x.red[0] || '', x.red[1] || '']; m.blue = [x.blue[0] || '', x.blue[1] || ''];
@@ -97,7 +105,7 @@ export function render(root) {
     if (play.park) chips.push('Parks');
     if (play.defence) chips.push(play.defence === 2 ? 'Strong defence' : 'Some defence');
     const warn = [...(t.risks || []).map(r => data.RISK_LABEL[r] || r), ...(t.flags || []).map(f => data.FLAG_LABEL[f] || f)];
-    return `<article class="tcard"><header><span class="al ${color}">${color}</span><a class="mono" href="#/team/${esc(n)}">${esc(n)}</a><span class="nm">${esc(t.name || (data.getTeam(n) ? '' : 'Not in the notebook'))}</span>${t.us ? ' <span class="tag">us</span>' : ''}</header>
+    return `<article class="tcard ${color}"><header><span class="al ${color}">${color}</span><a class="mono" href="#/team/${esc(n)}">${esc(n)}</a><span class="nm">${esc(t.name || (data.getTeam(n) ? '' : 'Not in the notebook'))}</span>${t.us ? ' <span class="tag">us</span>' : ''}</header>
       <dl class="tstats"><div><dt>Rating</dt><dd>${data.RATING_LABEL[t.rating] || '–'}</dd></div><div><dt>Avg</dt><dd class="mono">${t.avg != null ? num(t.avg) : 'est. ' + num(S.expected)}</dd></div><div><dt>Skills</dt><dd class="mono">${t.skills?.total != null ? num(t.skills.total) : '–'}</dd></div></dl>
       <ul class="chips">${chips.map(c => `<li class="chip">${esc(c)}</li>`).join('')}${warn.map(c => `<li class="chip warn">${esc(c)}</li>`).join('')}</ul>
       ${t.forUs ? `<p class="small"><b>For us:</b> ${esc(t.forUs)}</p>` : ''}</article>`;
@@ -158,7 +166,7 @@ export function render(root) {
     $('#saved', root).innerHTML = `<h2>Saved plans</h2>${list.length ? `<ul class="plist">${list.map(p => `<li><div><strong>${esc(p.match)}</strong> <span class="muted small">${esc(p.event)}</span><br>
       <span class="small"><span class="al red">${p.red.map(esc).join(' ')}</span> <span class="faint">v</span> <span class="al blue">${p.blue.map(esc).join(' ')}</span> ${p.elim ? '<span class="tag mute">elim</span>' : ''}</span>
       <br><span class="muted small">${esc(p.plan?.headline?.text || '')}</span></div>
-      <div class="p-act"><button class="btn sm" data-open="${esc(p.key)}">Open</button>${confirmKey === p.key ? `<button class="btn sm primary" data-rm="${esc(p.key)}">Delete plan</button><button class="btn sm" data-no>Keep</button>` : `<button class="btn sm ghost" data-ask="${esc(p.key)}" aria-label="Delete plan ${esc(p.match)}">${icon('trash', 16)}</button>`}</div></li>`).join('')}</ul>` : '<p class="muted">Plans you save show up here and sync to the team.</p>'}`;
+      <div class="p-act"><button class="btn sm" data-open="${esc(p.key)}">Open</button>${confirmKey === p.key ? `<button class="btn sm danger" data-rm="${esc(p.key)}">Delete plan</button><button class="btn sm" data-no>Keep</button>` : `<button class="btn sm ghost" data-ask="${esc(p.key)}" aria-label="Delete plan ${esc(p.match)}">${icon('trash', 16)}</button>`}</div></li>`).join('')}</ul>` : '<p class="muted">Plans you save show up here and sync to the team.</p>'}`;
   }
 
   root.addEventListener('click', e => {

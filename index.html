@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>69153C Scouting</title>
+<title>Braced Scouting</title>
 <meta name="description" content="Scouting, match planning and alliance selection for VEX V5 Override, team 69153C Braced.">
-<meta name="theme-color" content="#17191c" id="themeColor">
+<meta name="theme-color" content="#0A3F9F">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Scouting">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Braced">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <script>
   // Apply the saved theme before first paint so there is no flash of the wrong one.
@@ -24,13 +24,41 @@
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
+
+<!-- Splash: plain markup and CSS, so it shows before any JavaScript has loaded.
+     app.js fades it out once the first page is drawn (see js/app.js, hideSplash). -->
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splash-lock">
+    <svg class="splash-mark" viewBox="616 159 768 528" focusable="false">
+      <polygon class="sp-o" fill="#F38C46" points="626,441 1000,169 1374,441 1320,517 1000,285 681,517"/>
+      <polygon class="sp-w" fill="#FFFFFF" points="626,602 1000,329 1374,602 1320,677 1000,445 681,677"/>
+    </svg>
+    <div class="splash-word">Braced</div>
+    <div class="splash-num">69153C</div>
+  </div>
+</div>
+<script>
+  // Show the full animation once per browser session; later loads only fade out.
+  try {
+    var sp = document.getElementById('splash');
+    if (sessionStorage.getItem('braced.splash')) sp.classList.add('quick');
+    else sessionStorage.setItem('braced.splash', '1');
+  } catch (e) {}
+</script>
+
 <div class="app">
+  <!-- Phone: top app bar. Wide screens: it is hidden and the sidebar (drawn into #nav) takes over. -->
+  <header class="top">
+    <svg class="top-mark" viewBox="616 159 768 528" aria-hidden="true" focusable="false">
+      <polygon fill="#F38C46" points="626,441 1000,169 1374,441 1320,517 1000,285 681,517"/>
+      <polygon fill="#FFFFFF" points="626,602 1000,329 1374,602 1320,677 1000,445 681,677"/>
+    </svg>
+    <span class="top-title" id="topTitle">Home</span>
+    <a class="pill" data-sync href="#/more" aria-live="polite">Sync off</a>
+    <a class="top-gear" id="topGear" href="#/more" aria-label="Settings"></a>
+  </header>
   <nav class="nav" id="nav" aria-label="Main"></nav>
   <div class="main">
-    <header class="top">
-      <span class="brand-sm">69153C <span>Scouting</span></span>
-      <a class="pill" id="syncPill" href="#/more" aria-live="polite">Sync off</a>
-    </header>
     <main id="view" tabindex="-1"></main>
   </div>
 </div>
@@ -45,6 +73,7 @@
     addEventListener('load', function () {
       setTimeout(function () {
         if (document.querySelector('#nav .nav-item')) return; // started fine
+        var sp = document.getElementById('splash'); if (sp) sp.remove(); // never leave the splash over an error
         var v = document.getElementById('view');
         v.innerHTML = '<div class="pad"><h1>The app did not start</h1><p class="muted"></p>' +
           '<p>Try reloading. If it is still blank, reset the offline copy. Your saved sheets stay on this phone.</p>' +

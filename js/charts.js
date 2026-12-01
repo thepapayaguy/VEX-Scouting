@@ -10,6 +10,12 @@ export function ratingMeter(rating) {
   return `<span class="meter" role="img" aria-label="${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
+// Rating as a pill: meter plus label. Strong ratings are filled blue, weak ones grey (see .rchip in app.css).
+export function ratingChip(rating) {
+  if (!rating) return '<span class="rchip r0">Not rated</span>';
+  return `<span class="rchip r${RATING_RANK[rating]}">${ratingMeter(rating)}<span>${RATING_LABEL[rating]}</span></span>`;
+}
+
 // Horizontal bar: value against its maximum.
 export function hbar(value, max, label, shown) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
@@ -30,14 +36,14 @@ export function sparkline(values, { w = 160, h = 36, max = 100 } = {}) {
   const pts = values.map((v, i) => [pad + i * step, h - pad - (Math.min(v, max) / max) * (h - pad * 2)]);
   const last = pts[pts.length - 1];
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Sheet scores over time: ${values.join(', ')}">
-    <polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline pathLength="1" points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="currentColor"/></svg>`;
 }
 
 // ---- Field map ----
 // x = programming skills (points), y = season match average (points per match).
 // Each dot is a link to the team page. Labels are placed greedily and skipped on collision.
-export function scatter(list, { width = 640, ourAvgMissing = true } = {}) {
+export function scatter(list, { width = 640, ourAvgMissing = true, animate = false } = {}) {
   const H = Math.round(Math.max(340, Math.min(480, width * 0.8)));
   const m = { l: 46, r: 14, t: 14, b: 44 };
   const pw = width - m.l - m.r, ph = H - m.t - m.b;
@@ -74,17 +80,19 @@ export function scatter(list, { width = 640, ourAvgMissing = true } = {}) {
     if (p.t.us && !labels.has(p)) { const b = { x: Math.min(cx + 8, width - w - 2), y: cy - 20, w, h }; placed.push(b); labels.set(p, { x: b.x, y: cy - 10, txt }); }
   }
 
+  let idx = 0; // position in draw order, drives the staggered scale-in
   const dot = p => {
+    const i = idx++;
     const cx = X(p.x), cy = p.miss ? Y(0) : Y(p.y), t = p.t;
     const lab = labels.get(p);
     const title = `${t.number} ${t.name || ''} · ${t.region || ''} · ${RATING_LABEL[t.rating] || 'unrated'} · avg ${p.miss ? 'not set' : p.y} · programming ${p.x}`;
     const stem = t.us && p.miss ? `<line class="stem" x1="${cx}" x2="${cx}" y1="${cy}" y2="${m.t}"/>` : '';
-    return `<g class="pt ${t.us ? 'us' : 'r' + (RATING_RANK[t.rating] || 0)}" data-team="${esc(t.number)}">${stem}
+    return `<g class="pt ${t.us ? 'us' : 'r' + (RATING_RANK[t.rating] || 0)}" style="--i:${Math.min(i, 40)}" data-team="${esc(t.number)}">${stem}
       <a href="#/team/${esc(t.number)}" aria-label="${esc(title)}"><circle class="hitarea" cx="${cx}" cy="${cy}" r="14"/><circle class="dot" cx="${cx}" cy="${cy}" r="${t.us ? 6.5 : 5}"/></a>
       ${lab ? `<text class="lab" x="${lab.x.toFixed(1)}" y="${lab.y.toFixed(1)}">${esc(lab.txt)}</text>` : ''}</g>`;
   };
 
-  return `<svg class="scatter" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="group" aria-label="Field map: programming skills against season match average">
+  return `<svg class="scatter${animate ? ' animate' : ''}" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="group" aria-label="Field map: programming skills against season match average">
     ${yt.map(v => `<line class="grid" x1="${m.l}" x2="${width - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
     ${xt.map(v => `<line class="grid v" x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${m.t + ph}"/><text class="tick" x="${X(v)}" y="${m.t + ph + 16}" text-anchor="middle">${v}</text>`).join('')}
     <line class="axis" x1="${m.l}" x2="${width - m.r}" y1="${m.t + ph}" y2="${m.t + ph}"/>
