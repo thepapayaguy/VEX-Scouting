@@ -4,7 +4,7 @@ import * as data from '../data.js';
 import { ratingChip, scatter } from '../charts.js';
 import { pageHead } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, $, $$, mean, num, debounce } from '../util.js';
+import { esc, $, $$, mean, num, opr1, debounce } from '../util.js';
 import { tierOf } from '../rubric.js';
 
 // Filter and sort choices live at module level so they survive a trip to a team page and back.
@@ -21,13 +21,13 @@ export function render(root) {
       <label class="f search"><span class="sr">Search teams</span><input type="search" id="q" placeholder="Search number or name" autocomplete="off" value="${esc(ui.q)}"></label>
       <label class="f"><span class="sr">Region</span><select id="region">${['All', ...data.REGIONS, 'other'].map(r => `<option value="${r}" ${r === ui.region ? 'selected' : ''}>${r === 'All' ? 'All regions' : r === 'other' ? 'Other' : r}</option>`).join('')}</select></label>
       <label class="f"><span class="sr">Rating</span><select id="rating"><option value="All">All ratings</option>${Object.entries(data.RATING_LABEL).map(([k, l]) => `<option value="${k}" ${k === ui.rating ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="f"><span class="sr">Sort by</span><select id="sort" aria-label="Sort by">${[['rating', 'Sort: rating'], ['avg', 'Sort: season average'], ['skills', 'Sort: skills'], ['number', 'Sort: team number']].map(([k, l]) => `<option value="${k}" ${k === ui.sort ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="f"><span class="sr">Sort by</span><select id="sort" aria-label="Sort by">${[['rating', 'Sort: rating'], ['opr', 'Sort: OPR'], ['avg', 'Sort: season average'], ['skills', 'Sort: skills'], ['number', 'Sort: team number']].map(([k, l]) => `<option value="${k}" ${k === ui.sort ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="check inline"><input type="checkbox" id="nat" ${ui.nationals ? 'checked' : ''}><span>At Nationals only</span></label>
       <label class="check inline"><input type="checkbox" id="hid" ${ui.hidden ? 'checked' : ''}><span>Show hidden</span></label>
     </div>
     <p class="muted small" id="count" role="status" aria-live="polite"></p>
     <div id="body"></div>
-    <p class="muted small foot">Data from engineering notebook, updated ${esc(data.modified || 'date unknown')}. Skills are driver / programming. Season average is the alliance score per match.</p>
+    <p class="muted small foot">Data from engineering notebook, updated ${esc(data.modified || 'date unknown')}. Skills are driver / programming. OPR is the points a team adds to its alliance per match this season (see docs/STRATEGY.md). Season average is the alliance score per match.</p>
   </div>`;
 
   const body = $('#body', root);
@@ -49,6 +49,7 @@ export function render(root) {
 
   const sorters = {
     rating: t => (data.RATING_RANK[t.rating] || 0) * 1000 + (t.avg || 0),
+    opr: t => t.opr ?? -999,
     avg: t => t.avg ?? -1,
     skills: t => t.skills?.total ?? -1,
     number: t => t.number,
@@ -59,16 +60,17 @@ export function render(root) {
     const rows = [...list].sort((a, b) => (b.us ? 1 : 0) - (a.us ? 1 : 0) || (key(a) > key(b) ? dir : key(a) < key(b) ? -dir : 0) || (b.avg || 0) - (a.avg || 0));
     const th = (k, label, cls = '') => `<span class="${cls}" aria-sort="${ui.sort === k ? (ui.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="thbtn" data-sort="${k}">${label}${ui.sort === k ? `<span aria-hidden="true">${ui.dir > 0 ? ' ↑' : ' ↓'}</span>` : ''}</button></span>`;
     // Phones show two-line cards; from 760px the same rows line up as columns under a sortable header.
-    return `<div class="thead">${th('number', 'Team')}<span>Name</span><span>Region</span>${th('rating', 'Rating')}${th('avg', 'Avg', 'r')}${th('skills', 'Skills', 'r')}<span class="r">Our sheets</span></div>
+    return `<div class="thead">${th('number', 'Team')}<span>Name</span><span>Region</span>${th('rating', 'Rating')}${th('opr', 'OPR', 'r')}${th('avg', 'Avg', 'r')}${th('skills', 'Skills', 'r')}<span class="r">Our sheets</span></div>
       <ul class="tlist">${rows.map(t => {
         const st = sheetStats(t.number), sk = t.skills;
-        const meta = [t.region, t.avg != null ? `avg ${num(t.avg)}` : '', sk?.total != null ? `skills ${num(sk.total)}` : '', st.n ? `${st.n} sheet${st.n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+        const meta = [t.region, t.opr != null ? `OPR ${opr1(t.opr)}` : '', t.avg != null ? `avg ${num(t.avg)}` : '', sk?.total != null ? `skills ${num(sk.total)}` : '', st.n ? `${st.n} sheet${st.n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
         return `<li><a class="trow ${t.us ? 'us' : ''}" href="#/team/${esc(t.number)}">
           <span class="c-num">${esc(t.number)}</span>
           <span class="c-name">${esc(t.name || '–')}${t.us ? ' <span class="tag">us</span>' : ''}${t.nationals === false ? ' <span class="tag mute">not at Nationals</span>' : ''}${t.hidden ? ' <span class="tag hid">hidden</span>' : ''}</span>
           <span class="c-meta">${esc(meta)}</span>
           <span class="c-reg">${esc(t.region || '')}</span>
           <span class="c-rate">${ratingChip(t.rating)}</span>
+          <span class="c-opr r">${t.opr != null ? esc(opr1(t.opr)) : '<span class="faint">–</span>'}</span>
           <span class="c-avg r">${t.avg != null ? num(t.avg) : '<span class="faint">–</span>'}</span>
           <span class="c-skills r">${sk?.total != null ? num(sk.total) : '<span class="faint">–</span>'}${sk && (sk.driver != null || sk.prog != null) ? `<span class="dp"> ${num(sk.driver ?? 0)}/${num(sk.prog ?? 0)}</span>` : ''}</span>
           <span class="c-sheets r">${st.n ? `${st.n}<span class="dp"> · ${num(st.avg)} ${esc(tierOf(st.avg))}</span>` : '<span class="faint">–</span>'}</span></a></li>`;
@@ -95,7 +97,7 @@ export function render(root) {
         if (e.pointerType !== 'mouse') return;
         const t = data.getTeam(g.dataset.team);
         tip.hidden = false;
-        tip.innerHTML = `<b class="mono">${esc(t.number)}</b> ${esc(t.name || '')}<br><span class="muted">${esc(t.region || '')} · ${data.RATING_LABEL[t.rating] || 'unrated'} · avg ${t.avg ?? 'not set'} · prog ${t.skills?.prog ?? 0}</span>`;
+        tip.innerHTML = `<b class="mono">${esc(t.number)}</b> ${esc(t.name || '')}<br><span class="muted">${esc(t.region || '')} · ${data.RATING_LABEL[t.rating] || 'unrated'} · OPR ${t.opr != null ? opr1(t.opr) : '–'} · avg ${t.avg ?? 'not set'} · prog ${t.skills?.prog ?? 0}</span>`;
         const b = g.querySelector('.dot').getBoundingClientRect(), p = tip.parentElement.getBoundingClientRect();
         tip.style.left = Math.min(Math.max(8, b.left - p.left + 12), p.width - 220) + 'px';
         tip.style.top = Math.max(0, b.top - p.top - 48) + 'px';

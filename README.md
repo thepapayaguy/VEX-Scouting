@@ -10,8 +10,12 @@ Live at https://thepapayaguy.github.io/VEX-Scouting/
   (programming skills against season average). Each team has a profile combining the notebook
   ("What we've seen", "For us") with the sheets our scouts saved.
 - **Match**: enter the four teams in a match (or pick it from our VEX Events schedule) to get
-  expected scores and a game plan for us. The plan's rules come from the Strategy section of the
-  notebook, and every step shows the reason behind it.
+  expected scores and a game plan for us. The plan follows the team's own rules in
+  [docs/STRATEGY.md](docs/STRATEGY.md) (the spec: if the code and that page disagree, the page is
+  right), and every step shows which rule it comes from.
+- **OPR**: expected scores are the sum of the two teams' OPR (points added per match, fitted from this
+  season's results on VEX Events). It shows on each team profile and as a sortable column on Teams.
+  Regenerate it after each event: `VEX_EVENTS_KEY=... python3 tools/fetch_opr.py` writes `data/opr.json`.
 - **Picks**: a ranked pick list for alliance selection that the whole team sees live.
 - Works offline once it has been opened (add it to the home screen).
 
@@ -21,6 +25,7 @@ Live at https://thepapayaguy.github.io/VEX-Scouting/
 Engineering notebook (Google Doc)
    └─ tools/import_notebook.py ─> data/teams.json ─┐
 data/overrides.json (hand-edited: our team, play styles) ─┤
+data/opr.json (tools/fetch_opr.py, from VEX Events) ──────┤
                                                    ├─> app
 Scouts' phones ─ local storage ─ Firebase (optional) ─┤
 VEX Events API (optional, key in More) ─> match list ─┘
@@ -40,7 +45,8 @@ VEX Events API (optional, key in More) ─> match list ─┘
 | `js/store.js`, `js/sync.js` | Local storage and Firebase sync |
 | `js/vexevents.js` | VEX Events API client |
 | `data/` | Team data from the notebook, overrides and robot photos |
-| `tools/` | Notebook importer and strategy tests |
+| `tools/` | Notebook importer, OPR fetcher (`fetch_opr.py`) and strategy tests |
+| `docs/STRATEGY.md` | The team's match strategy rules, which `js/strategy.js` follows |
 | `sw.js`, `manifest.webmanifest` | Offline support and home-screen install |
 
 No build step. To run it locally: `python3 -m http.server` in this folder, then open http://localhost:8000.

@@ -3,7 +3,7 @@
 // next load and the app still opens with no signal. Fonts are cache-first.
 // Firebase and VEX Events requests are never cached.
 // Bumping VERSION clears old caches (worth doing after big changes, not required).
-const VERSION = 'v9';
+const VERSION = 'v10';
 const SHELL = `scout-shell-${VERSION}`;
 const DATA = `scout-data-${VERSION}`;
 const FONTS = `scout-fonts-${VERSION}`;
@@ -15,7 +15,7 @@ const SHELL_FILES = [
   'js/views/home.js', 'js/views/onboarding.js', 'js/views/scout.js', 'js/views/teams.js', 'js/views/team.js', 'js/views/edit.js', 'js/views/match.js', 'js/views/picks.js', 'js/views/more.js', 'js/views/guide.js', 'js/views/judges.js',
   'icons/icon.svg', 'icons/icon-maskable.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'brand/mark.svg', 'brand/mark-on-light.svg',
-  'data/teams.json', 'data/overrides.json',
+  'data/teams.json', 'data/overrides.json', 'data/opr.json',
 ];
 
 self.addEventListener('install', e => {

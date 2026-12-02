@@ -34,7 +34,10 @@ export const FIELDS = [
   { path: 'rating', label: 'Rating', type: 'text' },
   { path: 'ratingNote', label: 'Rating note', type: 'text' },
   { path: 'seen', label: "What we've seen", type: 'text' },
-  { path: 'forUs', label: 'For us', type: 'text' },
+  { path: 'forUs', label: 'General note (from the notebook)', type: 'text' },
+  { path: 'forUsPartner', label: "If they're our partner", type: 'text' },
+  { path: 'forUsOpponent', label: "If they're against us", type: 'text' },
+  { path: 'forUsDraft', label: 'Notes are drafts', type: 'tri' },
   { path: 'awards', label: 'Awards', type: 'text' },
   { path: 'finish', label: 'Best finish', type: 'text' },
   { path: 'earlier', label: 'Earlier results', type: 'text' },
@@ -88,6 +91,7 @@ export function describeValue(path, v, blank = 'blank') {
   if (f.type === 'list') return v.length ? v.map(x => (RISK_LABEL[x] || FLAG_LABEL[x] || x)).join(', ') : 'none';
   if (v == null) return blank;
   if (f.type === 'nationals') return v ? 'Yes' : 'No';
+  if (path === 'forUsDraft') return v ? 'Draft' : 'Checked';
   if (f.type === 'tri') return v ? 'Yes' : 'No';
   if (path === 'rating') return RATING_LABEL[v] || v;
   if (path === 'region') return REGION_LABEL[v] || v;
