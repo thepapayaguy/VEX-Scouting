@@ -55,6 +55,9 @@ export function render(root, args) {
   if (vals.region && !REGION_LABEL[vals.region]) regions.push([vals.region, vals.region]);
   const ratings = Object.entries(RATING_LABEL);
 
+  // The draft checkbox only matters for teams whose For us notes started as drafts.
+  const hasDraft = baseOf('forUsDraft') === true || vals.forUsDraft != null;
+
   const needName = !store.getSettings().scout;
 
   root.innerHTML = `<div class="page edit">
@@ -74,7 +77,14 @@ export function render(root, args) {
     <section class="blk edit-sec" id="sec-notebook"><h2>Notebook</h2>
       ${select('rating', [['', 'Not rated'], ...ratings])}
       ${text('ratingNote')}
-      ${area('seen')}${area('forUs')}${area('awards')}${text('finish')}${area('earlier')}
+      ${area('seen')}
+      <div class="ef-group"><h3 class="ef-sub">For us</h3>
+        <p class="muted small">Two notes: what we do with this team as our partner, and what we do when they are against us. The match planner shows the one that fits.</p>
+        ${area('forUsPartner')}${area('forUsOpponent')}
+        ${hasDraft ? field('forUsDraft', `<label class="check"><input type="checkbox" id="f-forUsDraft" data-checked="forUsDraft" ${vals.forUsDraft !== true ? 'checked' : ''}><span>Mark drafts as checked</span></label>`, { label: 'Draft notes' }) : ''}
+        ${area('forUs')}
+      </div>
+      ${area('awards')}${text('finish')}${area('earlier')}
     </section>
 
     <section class="blk edit-sec" id="sec-stats"><h2>Stats</h2>
@@ -117,6 +127,7 @@ export function render(root, args) {
     $$('[data-v]', el).forEach(b => b.setAttribute('aria-pressed', String(String(b.dataset.v) === String(v ?? ''))));
     $$('[data-list]', el).forEach(c => { c.checked = v.includes(c.value); });
     $$('[data-bool]', el).forEach(c => { c.checked = !!v; });
+    $$('[data-checked]', el).forEach(c => { c.checked = v !== true; });
   }
 
   // ---- reading the form ----
@@ -131,6 +142,7 @@ export function render(root, args) {
   root.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.list) { vals[t.dataset.list] = norm(t.dataset.list, $$(`[data-list="${t.dataset.list}"]`, root).filter(c => c.checked).map(c => c.value)); refresh(t.dataset.list); }
+    else if (t.dataset.checked) { vals.forUsDraft = t.checked ? false : (baseOf('forUsDraft') ?? true); refresh('forUsDraft'); } // ticked = checked, so no longer a draft
     else if (t.dataset.bool) { vals[t.dataset.bool] = t.checked; refresh(t.dataset.bool); }
     else if (t.tagName === 'SELECT') { vals[t.dataset.in] = norm(t.dataset.in, t.value); refresh(t.dataset.in); }
   });

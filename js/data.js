@@ -19,6 +19,7 @@ export let sections = {};
 export let modified = '';
 export let ourNumber = '';
 export let photoMap = {};
+let oprData = null;          // data/opr.json, or null when the file is missing
 const byNum = new Map();
 let baseTeams = new Map();   // notebook + overrides, before any in-app edits
 const editedMap = new Map(); // number -> { path: { by, at } } for fields edited in the app
@@ -41,7 +42,8 @@ async function getJSON(url) {
 }
 
 async function load() {
-  const [base, ov] = await Promise.all([getJSON('data/teams.json'), getJSON('data/overrides.json').catch(() => ({ teams: {}, photos: {} }))]);
+  const [base, ov, opr] = await Promise.all([getJSON('data/teams.json'), getJSON('data/overrides.json').catch(() => ({ teams: {}, photos: {} })), getJSON('data/opr.json').catch(() => null)]); // OPR is optional
+  oprData = opr?.teams ? opr : null;
   sections = base.sections || {};
   modified = sections.SA?.modified || sections.AUS?.modified || '';
   ourNumber = ov.us || '';
@@ -57,10 +59,19 @@ async function load() {
   for (const t of merged.values()) {
     t.us = t.number === ourNumber || !!t.us;
     if (t.skills && !Object.keys(t.skills).length) t.skills = null;
+    withOpr(t);
     baseTeams.set(t.number, t);
   }
   rebuild();
   return teams;
+}
+
+// OPR (points a team adds to its alliance per match) and how many matches it is based on.
+function withOpr(t) {
+  const o = oprData?.teams?.[t.number];
+  t.opr = o?.opr ?? null;
+  t.oprMatches = o?.matches ?? null;
+  return t;
 }
 
 // Apply the in-app edits on top of the base. Runs after load and again whenever edits change.
@@ -70,7 +81,7 @@ function rebuild() {
   const list = [];
   for (const [num, base] of baseTeams) {
     const r = applyEdits(base, docs[num]);
-    byNum.set(num, r.team); editedMap.set(num, r.edited); metaMap.set(num, r.meta);
+    byNum.set(num, withOpr(r.team)); editedMap.set(num, r.edited); metaMap.set(num, r.meta);
     list.push(r.team);
   }
   for (const [num, doc] of Object.entries(docs)) { // teams added in the app
@@ -78,7 +89,7 @@ function rebuild() {
     const r = applyEdits(null, doc);
     if (!r.team) continue;
     r.team.us = num === ourNumber;
-    byNum.set(num, r.team); editedMap.set(num, r.edited); metaMap.set(num, r.meta);
+    byNum.set(num, withOpr(r.team)); editedMap.set(num, r.edited); metaMap.set(num, r.meta);
     list.push(r.team);
   }
   allTeams = list;
@@ -114,6 +125,9 @@ export const atNationals = () => teams.filter(t => t.nationals !== false);
 
 // Middle value of every season average we know. Stands in for teams with no average.
 export const fieldMedian = () => median(teams.filter(t => !t.us).map(t => t.avg)) ?? 60;
+
+// Middle value of every team's OPR. Stands in for teams with no OPR and no season average.
+export const fieldMedianOpr = () => median(teams.filter(t => !t.us).map(t => t.opr)) ?? oprData?.average ?? 28;
 
 export const skillsTotal = t => t.skills?.total ?? null;
 export const progSkill = t => t.skills?.prog ?? 0;

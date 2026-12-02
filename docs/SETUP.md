@@ -159,6 +159,16 @@ Anyone can correct a team inside the app: open a team on the Teams page and tap 
 
 Then commit `data/teams.json`. The importer never touches `data/overrides.json`.
 
+## Refreshing OPR
+
+`data/opr.json` holds each Nationals team's OPR, which the match planner and team pages use. Regenerate it after each event:
+
+```
+VEX_EVENTS_KEY=<your VEX Events API key> python3 tools/fetch_opr.py
+```
+
+The key stays in your terminal: never put it in the repo. Then commit `data/opr.json`. The app works without the file (it falls back to half the season average), but the plans are better with it. How OPR is fitted is described at the top of `tools/fetch_opr.py` and in `docs/STRATEGY.md`.
+
 ## Before Nationals checklist
 
 - [ ] Steps 1 to 6 done. Sync tested on two phones.

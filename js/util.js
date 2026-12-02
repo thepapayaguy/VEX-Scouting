@@ -21,6 +21,9 @@ export function median(a) {
 // Whole number for display, en dash when missing.
 export const num = n => (n == null || isNaN(n) ? '–' : String(Math.round(n)));
 
+// OPR with one decimal and a real minus sign: 38.7, −1.3.
+export const opr1 = n => (n == null || isNaN(n) ? '–' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(1));
+
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 export function debounce(fn, ms = 200) {

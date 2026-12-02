@@ -6,13 +6,14 @@ import * as re from '../vexevents.js';
 import { strength, allianceExpected, recommend } from '../strategy.js';
 import { icon } from '../icons.js';
 import { pageHead, skeleton } from '../ui.js';
-import { esc, $, $$, num, normTeam, debounce } from '../util.js';
+import { esc, $, $$, num, opr1, normTeam, debounce } from '../util.js';
 
 // Planner state is module-level so it survives a trip to a team page and back.
 const m = { match: '', red: ['', ''], blue: ['', ''], elim: false };
 const safeKey = s => s.replace(/[\/\\#?\[\]]/g, '-');
 
 const ourNumber = () => store.getSettings().ourTeam || data.ourNumber || '69153C';
+const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
 // A typed number that is not in the notebook still takes part, with estimates.
 const lookup = n => data.getTeam(n) || { number: n, name: '', nationals: true, play: {}, risks: [], flags: [] };
 
@@ -96,8 +97,26 @@ export function render(root) {
   // ---------- the plan ----------
   const sheetsFor = n => store.entriesFor(n);
 
-  function teamCard(n, color) {
-    const t = lookup(n), S = strength(t, sheetsFor(n), data.fieldMedian()), play = t.play || {};
+  // The "For us" note for a team, by the side it is on relative to us:
+// 'partner' -> forUsPartner, 'opp' -> forUsOpponent, 'neutral' (we are not in the match) -> both.
+// An empty note falls back to the original notebook note, labelled as a general note.
+// Notes still marked as drafts (and not edited in the app) get a small Draft chip.
+function forUsHTML(t, rel) {
+  if (t.us || rel === 'us') return '';
+  const draft = path => t.forUsDraft === true && !data.editedPaths(t.number)[path] ? ' <span class="tag draft">Draft</span>' : '';
+  const one = (path, lead) => {
+    if (t[path]) return `<p class="small foru-n"><b>${lead}</b> ${esc(t[path])}${draft(path)}</p>`;
+    return '';
+  };
+  const general = lead => t.forUs ? `<p class="small foru-n"><b>${lead}</b> ${esc(t.forUs)} <span class="muted">(general note)</span></p>` : '';
+  if (rel === 'partner') return one('forUsPartner', 'For us:') || general('For us:');
+  if (rel === 'opp') return one('forUsOpponent', 'For us:') || general('For us:');
+  const a = one('forUsPartner', 'As our partner:'), b = one('forUsOpponent', 'Against us:');
+  return (a || b) ? a + b : general('For us:');
+}
+
+function teamCard(n, color, rel) {
+    const t = lookup(n), S = strength(t, sheetsFor(n), data.fieldMedianOpr()), play = t.play || {};
     const chips = [];
     const STACK = ['Does not stack', 'Short stacks', 'Solid stacker', 'Elite stacker'], TOG = ['Ignores toggles', 'Flips sometimes', 'Holds a toggle', 'Takes side toggles'];
     chips.push(`${STACK[S.stack]}${play.stack == null ? ' (est.)' : ''}`);
@@ -106,9 +125,9 @@ export function render(root) {
     if (play.defence) chips.push(play.defence === 2 ? 'Strong defence' : 'Some defence');
     const warn = [...(t.risks || []).map(r => data.RISK_LABEL[r] || r), ...(t.flags || []).map(f => data.FLAG_LABEL[f] || f)];
     return `<article class="tcard ${color}"><header><span class="al ${color}">${color}</span><a class="mono" href="#/team/${esc(n)}">${esc(n)}</a><span class="nm">${esc(t.name || (data.getTeam(n) ? '' : 'Not in the notebook'))}</span>${t.us ? ' <span class="tag">us</span>' : ''}</header>
-      <dl class="tstats"><div><dt>Rating</dt><dd>${data.RATING_LABEL[t.rating] || '–'}</dd></div><div><dt>Avg</dt><dd class="mono">${t.avg != null ? num(t.avg) : 'est. ' + num(S.expected)}</dd></div><div><dt>Skills</dt><dd class="mono">${t.skills?.total != null ? num(t.skills.total) : '–'}</dd></div></dl>
+      <dl class="tstats"><div><dt>Rating</dt><dd>${data.RATING_LABEL[t.rating] || '–'}</dd></div><div><dt>OPR</dt><dd class="mono">${t.opr != null ? esc(opr1(t.opr)) : 'est. ' + esc(opr1(S.expected))}</dd></div><div><dt>Avg</dt><dd class="mono">${t.avg != null ? num(t.avg) : '–'}</dd></div><div><dt>Skills</dt><dd class="mono">${t.skills?.total != null ? num(t.skills.total) : '–'}</dd></div></dl>
       <ul class="chips">${chips.map(c => `<li class="chip">${esc(c)}</li>`).join('')}${warn.map(c => `<li class="chip warn">${esc(c)}</li>`).join('')}</ul>
-      ${t.forUs ? `<p class="small"><b>For us:</b> ${esc(t.forUs)}</p>` : ''}</article>`;
+      ${forUsHTML(t, rel)}</article>`;
   }
 
   let current = null; // last plan, for Save
@@ -116,7 +135,7 @@ export function render(root) {
     const filled = [...m.red, ...m.blue].map(normTeam);
     // team name under each input
     $$('[data-slot]', root).forEach(i => { const t = data.getTeam(i.value); i.nextElementSibling.textContent = t ? t.name || '' : (i.value ? 'Not in the notebook' : ''); });
-    const median = data.fieldMedian();
+    const median = data.fieldMedianOpr();
     const side = (arr, c) => arr.map(normTeam).filter(Boolean).map(n => ({ n, c }));
     const red = side(m.red, 'red'), blue = side(m.blue, 'blue');
     if (!red.length || !blue.length) { out.innerHTML = '<p class="empty">Enter at least one team on each alliance to compare them.</p>'; current = null; renderSaved(); return; }
@@ -124,13 +143,15 @@ export function render(root) {
     const S = n => strength(lookup(n), sheetsFor(n), median);
     const R = allianceExpected(red.map(x => S(x.n))), B = allianceExpected(blue.map(x => S(x.n)));
     const est = R.estimated + B.estimated, cnt = R.count + B.count;
-    const conf = est === 0 ? 'Based on season averages for all teams listed.' : `${est} of ${cnt} averages are estimates (field median ${num(median)}), so treat the numbers as rough.`;
+    const conf = est === 0 ? 'OPR is known for all teams listed.' : `${est} of ${cnt} teams have no OPR, so half their season average or the field median OPR (${opr1(median)}) stands in. Treat the numbers as rough.`;
+    const sumLine = (list, c) => `${c === 'red' ? 'Red' : 'Blue'} ${num(c === 'red' ? R.value : B.value)} = ${list.map(x => { const s = S(x.n); return (s.estimated ? '~' : '') + opr1(s.expected); }).join(' + ')}`;
     const total = R.value + B.value, rp = total ? (R.value / total) * 100 : 50;
 
     // Which alliance are we on?
     const me = normTeam(ourNumber());
     const meSide = filled.slice(0, 2).includes(me) ? 'red' : filled.slice(2).includes(me) ? 'blue' : null;
 
+    const relOf = c => !meSide ? 'neutral' : normTeam(c.n) === me ? 'us' : c.c === meSide ? 'partner' : 'opp';
     let planHTML = '';
     current = null;
     if (meSide) {
@@ -140,9 +161,10 @@ export function render(root) {
         const r = recommend({ us: lookup(me), partner: lookup(partnerN), opps: theirs.map(lookup), elim: m.elim, sheetsFor, median });
         current = { r, meSide, me, partnerN, theirs };
         const row = (label, it) => `<li><h3>${label}</h3><p>${esc(it.text)}</p><p class="why">${esc(it.why)}</p></li>`;
+        const switchRow = sw => sw ? `<li class="swif"><h3>Switch if</h3><div class="swif-box"><p><b>Watch for:</b> ${esc(sw.when)}.</p><p><b>Then:</b> ${esc(cap(sw.then))}.</p></div><p class="why">${esc(sw.why)}</p></li>` : '';
         planHTML = `<section class="blk plan"><h2>Plan for ${esc(me)} <small>${meSide === 'red' ? 'Red' : 'Blue'} alliance${m.elim ? ' · elimination' : ''}</small></h2>
           <p class="headline">${esc(r.headline.text)}</p><p class="why">${esc(r.headline.why)}</p>
-          <ol class="steps">${row('Auton', r.auton)}${row('0:15 to 1:15', r.early)}${row('Late match', r.late)}${row('Endgame', r.endgame)}${row(`Partner's job <span class="mono">${esc(partnerN)}</span>`, r.partnerJob)}</ol>
+          <ol class="steps">${row('Auton', r.auton)}${row('Start (0:15)', r.start)}${switchRow(r.switch)}${row('Late match', r.late)}${row('Endgame', r.endgame)}${row(`Partner's job <span class="mono">${esc(partnerN)}</span>`, r.partnerJob)}</ol>
           ${r.watch.length ? `<h3 class="wh">Watch out for</h3><ul class="watch">${r.watch.map(w => `<li><span>${esc(w.text)}</span> <span class="why">${esc(w.why)}</span></li>`).join('')}</ul>` : ''}
           <div class="row-btns"><button class="btn primary" id="savePlan" type="button">Save plan</button><span class="muted small" id="planMsg" role="status" aria-live="polite"></span></div></section>`;
       } else planHTML = `<p class="note">Fill in both opponents and our partner to get a plan.</p>`;
@@ -151,11 +173,12 @@ export function render(root) {
     out.innerHTML = `
       <section class="blk"><h2>Expected scores</h2>
         <div class="exp"><div class="exp-n red"><span>Red</span><b class="mono">${num(R.value)}</b></div><div class="exp-n blue"><span>Blue</span><b class="mono">${num(B.value)}</b></div></div>
+        <div class="exp-sum mono small"><span class="red">${esc(sumLine(red, 'red'))}</span><span class="blue">${esc(sumLine(blue, 'blue'))}</span></div>
         <div class="exp-bar" role="img" aria-label="Red ${num(R.value)}, blue ${num(B.value)}"><i class="red" style="width:${rp}%"></i><i class="blue" style="width:${100 - rp}%"></i></div>
-        <p class="muted small">${est ? '<b>Estimate.</b> ' : ''}${esc(conf)} Each alliance is the mean of its teams' season average alliance scores.</p>
+        <p class="muted small">${est ? '<b>Estimate.</b> ' : ''}${esc(conf)} Each alliance's expected score is the sum of the two teams' OPR from this season's results, and OPR is the points a team adds to its alliance per match.</p>
       </section>
       ${planHTML}
-      <section class="blk"><h2>The teams</h2><div class="tgrid">${red.map(x => teamCard(x.n, 'red')).join('')}${blue.map(x => teamCard(x.n, 'blue')).join('')}</div></section>`;
+      <section class="blk"><h2>The teams</h2><div class="tgrid">${red.map(x => teamCard(x.n, 'red', relOf({ n: x.n, c: 'red' }))).join('')}${blue.map(x => teamCard(x.n, 'blue', relOf({ n: x.n, c: 'blue' }))).join('')}</div></section>`;
     renderSaved();
   }
 

@@ -144,6 +144,24 @@ test('strategy picks up edited play style and risks', () => {
   assert.equal(strength(t2, [], 60).est.stack, true);
 });
 
+test('For us notes: partner, opponent and draft flag are edit fields that export', () => {
+  const b = { ...base, forUsPartner: '', forUsOpponent: 'Flip their toggle.', forUsDraft: true };
+  const d = diffToFields(b, { forUsPartner: 'Let them stack.', forUsOpponent: 'Flip their toggle.', forUsDraft: false }, 'Sam', 3);
+  assert.deepEqual(Object.keys(d).sort(), ['forUsDraft', 'forUsPartner']);
+  assert.equal(d.forUsDraft.v, false);
+  const r = applyEdits(b, { number: '14671B', fields: d });
+  assert.equal(r.team.forUsPartner, 'Let them stack.');
+  assert.equal(r.team.forUsDraft, false);
+  assert.deepEqual(Object.keys(r.edited).sort(), ['forUsDraft', 'forUsPartner']);
+  const out = toOverridesJSON([{ number: '14671B', fields: d }], [b]);
+  assert.deepEqual(out.teams['14671B'], { forUsPartner: 'Let them stack.', forUsDraft: false });
+  assert.equal(describeValue('forUsDraft', true), 'Draft');
+  assert.equal(describeValue('forUsDraft', false), 'Checked');
+  // clearing a note back to blank is an edit that exports as null
+  const cleared = diffToFields({ ...b, forUsPartner: 'x' }, { forUsPartner: '' }, 'Sam', 4);
+  assert.equal(cleared.forUsPartner.v, null);
+});
+
 test('labels', () => {
   assert.equal(describeValue('play.stack', 2), 'Solid stacker');
   assert.equal(describeValue('forUs', ''), 'blank');

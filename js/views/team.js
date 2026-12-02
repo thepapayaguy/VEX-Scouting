@@ -7,7 +7,7 @@ import { compute, tierOf, PART_MAX, PICK, sheetDetails } from '../rubric.js';
 import { ratingChip, hbar, skillsBar, sparkline } from '../charts.js';
 import { watermarkSVG, countUp } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, $, $$, mean, num, shortDate, normTeam } from '../util.js';
+import { esc, $, $$, mean, num, opr1, shortDate, normTeam } from '../util.js';
 import { STACK, TOGGLE, DEFENCE, FIELD, describeValue, editStamp, resetFieldDoc, resetAllDoc } from '../edits.js';
 
 export function render(root, args) {
@@ -94,6 +94,16 @@ export function render(root, args) {
     </section>`;
   }
 
+  // "For us": one note for when they are our partner, one for when they are against us.
+  // The note the notebook gave as a single block stays under "Notebook note".
+  const draftChip = path => t.forUsDraft === true && !data.editedPaths(number)[path] ? '<span class="tag draft" title="Written by Claude from the notebook note. Not checked by a strategist yet.">Draft</span>' : '';
+  function forUsHTML() {
+    if (t.us) return '';
+    const card = (title, path) => `<section class="blk foru"><h2>${title}${dot(path)} ${draftChip(path)}</h2>${t[path] ? `<p>${esc(t[path])}</p>` : '<p class="muted">Nothing written yet.</p>'}${note(path)}</section>`;
+    return card("If they're our partner", 'forUsPartner') + card("If they're against us", 'forUsOpponent') +
+      (t.forUs ? `<details class="blk nbnote"><summary>Notebook note${dot('forUs')}</summary><p>${esc(t.forUs)}</p>${note('forUs')}</details>` : '');
+  }
+
   function draw() {
     t = data.getTeam(number) || t;
     const sk = t.skills, S = strength(t, store.entriesFor(number), data.fieldMedian()), play = t.play || {};
@@ -121,6 +131,7 @@ export function render(root, args) {
       </header>
 
       <dl class="kpis">
+        <div><dt>OPR</dt><dd class="mono">${t.opr != null ? esc(opr1(t.opr)) : '<span class="faint">–</span>'}</dd><dd class="sub">${t.opr != null ? `points added per match · ${num(t.oprMatches)} matches` : 'no OPR data yet'}</dd></div>
         <div><dt>Season average${dot('avg')}</dt><dd class="mono">${t.avg != null ? `<span data-count="${t.avg}" data-key="avg">${num(t.avg)}</span>` : '<span class="faint">Not set</span>'}</dd><dd class="sub">points per match${t.avg != null ? ' (alliance score)' : ''}</dd></div>
         <div><dt>Highest match${dot('high')}</dt><dd class="mono">${t.high != null ? `<span data-count="${t.high}" data-key="high">${num(t.high)}</span>` : '<span class="faint">–</span>'}</dd><dd class="sub">points</dd></div>
         <div><dt>Skills total${dot(['skills.driver', 'skills.prog'])}</dt><dd class="mono">${sk?.total != null ? `<span data-count="${sk.total}" data-key="skills">${num(sk.total)}</span>` : '<span class="faint">–</span>'}</dd>
@@ -131,7 +142,7 @@ export function render(root, args) {
       <div class="p-grid">
         <div class="p-notes">
           ${t.seen ? `<section class="blk"><h2>What we've seen${dot('seen')}</h2><p>${esc(t.seen)}</p>${note('seen')}</section>` : ''}
-          ${t.forUs ? `<section class="blk foru"><h2>For us${dot('forUs')}</h2><p>${esc(t.forUs)}</p>${note('forUs')}</section>` : ''}
+          ${forUsHTML()}
           ${t.awards || t.earlier ? `<section class="blk"><h2>Awards and earlier results${dot(['awards', 'earlier'])}</h2>
             ${t.awards ? `<p><span class="muted">Awards</span><br>${esc(t.awards)}${note('awards')}</p>` : ''}${t.earlier ? `<p><span class="muted">Earlier</span><br>${esc(t.earlier)}${note('earlier')}</p>` : ''}</section>` : ''}
           <section class="blk"><h2>Play style</h2>${chips.length ? `<ul class="chips">${chips.join('')}</ul>` : '<p class="muted">Nothing recorded yet.</p>'}</section>
