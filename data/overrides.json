@@ -1,34 +1,312 @@
 {
- "_readme": "Hand-maintained. The notebook importer never overwrites this file. 'play' fields feed the match strategy engine: stack 0-3 (0 none, 3 elite tall stacker), toggle 0-3 (0 ignores, 1 flips sometimes, 2 holds, 3 takes side toggles), defence 0-2, park true/false. Leave a field out if unknown and the app estimates it from match average and scouting sheets. risks: foul, tip, breakdown, inconsistent, noAuton. flags: flattered (record helped by partners), judgingRival.",
+ "_readme": "Hand-maintained. The notebook importer never overwrites this file. 'play' fields feed the match strategy engine: stack 0-3 (0 none, 3 elite tall stacker), toggle 0-3 (0 ignores, 1 flips sometimes, 2 holds, 3 takes side toggles), defence 0-2, park true/false. Leave a field out if unknown and the app estimates it from match average and scouting sheets. risks: foul, tip, breakdown, inconsistent, noAuton. flags: flattered (record helped by partners), judgingRival. forUsPartner / forUsOpponent: 'For us' split by which side the team is on; forUsDraft true means Claude split the notebook note and the team has not checked it yet (shown as a draft).",
  "us": "69153C",
  "teams": {
-  "69153C": {"name": "Braced", "region": "SA", "rating": null, "nationals": true, "us": true,
-             "avg": 61, "high": 123, "avgNote": "SA States quals (8 matches), before the post-States rebuild",
-             "skills": {"total": 98, "driver": 50, "prog": 48}, "practiceSkills": 106,
-             "finish": "Tournament Finalists at SA States", "awards": "Innovate (SA States), TC (St John's)",
-             "play": {"stack": 3, "toggle": 2, "park": true},
-             "seen": "Home quadrant tall stacker. Cascade lift reaches tall stacks and the tall goal, roller claw for fast match loads, motorised toggle that also flips side toggles."},
-  "41103Z": {"play": {"stack": 3, "toggle": 0, "defence": 0, "park": false}},
-  "14671B": {"play": {"stack": 3, "toggle": 3, "defence": 2, "park": true}, "risks": ["inconsistent"]},
-  "12819C": {"play": {"stack": 2}},
-  "12410W": {"play": {"stack": 2, "toggle": 1, "park": true}, "risks": ["noAuton"]},
-  "12819T": {"play": {"stack": 2}},
-  "12819D": {"flags": ["flattered"]},
-  "12906D": {"play": {"stack": 0}, "risks": ["inconsistent"]},
-  "26425C": {"play": {"stack": 0, "park": true}},
-  "26425B": {"play": {"stack": 0, "park": true}, "flags": ["flattered"]},
-  "75477C": {"flags": ["flattered"]},
-  "14671D": {"play": {"stack": 0}, "risks": ["foul", "tip", "noAuton"]},
-  "14671C": {"play": {"stack": 0}, "risks": ["breakdown", "foul"], "flags": ["flattered"]},
-  "93601Z": {"play": {"stack": 3}},
-  "1940H": {"play": {"stack": 3}},
-  "1940X": {"play": {"stack": 3}},
-  "4613B": {"risks": ["breakdown", "inconsistent"]},
-  "1831M": {"flags": ["judgingRival"]},
-  "93601X": {"flags": ["judgingRival"], "risks": ["inconsistent"]},
-  "93601V": {"flags": ["flattered"]},
-  "4613C": {"risks": ["noAuton"]},
-  "79419D": {"risks": ["noAuton"]}
+  "69153C": {
+   "name": "Braced",
+   "region": "SA",
+   "rating": null,
+   "nationals": true,
+   "us": true,
+   "avg": 61,
+   "high": 123,
+   "avgNote": "SA States quals (8 matches), before the post-States rebuild",
+   "skills": {
+    "total": 98,
+    "driver": 50,
+    "prog": 48
+   },
+   "practiceSkills": 106,
+   "finish": "Tournament Finalists at SA States",
+   "awards": "Innovate (SA States), TC (St John's)",
+   "play": {
+    "stack": 3,
+    "toggle": 2,
+    "park": true
+   },
+   "seen": "Home quadrant tall stacker. Cascade lift reaches tall stacks and the tall goal, roller claw for fast match loads, motorised toggle that also flips side toggles."
+  },
+  "41103Z": {
+   "play": {
+    "stack": 3,
+    "toggle": 0,
+    "defence": 0,
+    "park": false
+   },
+   "forUsPartner": "",
+   "forUsOpponent": "Flip their toggle on a 5-6 yellow stack (50-60 pt swing) and take the Midfield (+8 each). Don't bother capping, their stacks are on alliance goals.",
+   "forUsDraft": true
+  },
+  "14671B": {
+   "play": {
+    "stack": 3,
+    "toggle": 3,
+    "defence": 2,
+    "park": true
+   },
+   "risks": [
+    "inconsistent"
+   ],
+   "forUsPartner": "Our best partner. Agreeing early worked at both St John's and States, so talk to them early at Nationals too.",
+   "forUsOpponent": "",
+   "forUsDraft": true
+  },
+  "12819C": {
+   "play": {
+    "stack": 2
+   },
+   "forUsPartner": "Okay partner, and the best Adelaide Botanic team.",
+   "forUsOpponent": "We should beat them on auton and skills.",
+   "forUsDraft": true
+  },
+  "12410W": {
+   "play": {
+    "stack": 2,
+    "toggle": 1,
+    "park": true
+   },
+   "risks": [
+    "noAuton"
+   ],
+   "forUsPartner": "Now a mid-top team. Fine as a partner.",
+   "forUsOpponent": "We should win auton against them.",
+   "forUsDraft": true
+  },
+  "12819T": {
+   "play": {
+    "stack": 2
+   },
+   "forUsPartner": "Good partner.",
+   "forUsOpponent": "No threat in skills.",
+   "forUsDraft": true
+  },
+  "12819D": {
+   "flags": [
+    "flattered"
+   ],
+   "forUsPartner": "Mid partner.",
+   "forUsOpponent": "Not a big threat.",
+   "forUsDraft": true
+  },
+  "12906D": {
+   "play": {
+    "stack": 0
+   },
+   "risks": [
+    "inconsistent"
+   ],
+   "forUsPartner": "Give them a simple job like parking.",
+   "forUsOpponent": "Low threat.",
+   "forUsDraft": true
+  },
+  "26425C": {
+   "play": {
+    "stack": 0,
+    "park": true
+   },
+   "forUsPartner": "",
+   "forUsOpponent": "Low threat.",
+   "forUsDraft": true
+  },
+  "26425B": {
+   "play": {
+    "stack": 0,
+    "park": true
+   },
+   "flags": [
+    "flattered"
+   ],
+   "forUsPartner": "",
+   "forUsOpponent": "Low threat on their own.",
+   "forUsDraft": true
+  },
+  "75477C": {
+   "flags": [
+    "flattered"
+   ],
+   "forUsPartner": "",
+   "forUsOpponent": "Not a threat.",
+   "forUsDraft": true
+  },
+  "14671D": {
+   "play": {
+    "stack": 0
+   },
+   "risks": [
+    "foul",
+    "tip",
+    "noAuton"
+   ],
+   "forUsPartner": "Avoid picking. If they're our partner, keep them away from the goals.",
+   "forUsOpponent": "",
+   "forUsDraft": true
+  },
+  "14671C": {
+   "play": {
+    "stack": 0
+   },
+   "risks": [
+    "breakdown",
+    "foul"
+   ],
+   "flags": [
+    "flattered"
+   ],
+   "forUsPartner": "",
+   "forUsOpponent": "Low threat.",
+   "forUsDraft": true
+  },
+  "93601Z": {
+   "play": {
+    "stack": 3
+   },
+   "forUsPartner": "Let them score and guard the toggle for them.",
+   "forUsOpponent": "Favourite for TC and Skills Champ.",
+   "forUsDraft": true
+  },
+  "1940H": {
+   "play": {
+    "stack": 3
+   },
+   "forUsPartner": "",
+   "forUsOpponent": "Biggest threat in quals. Play colours on our alliance goal and keep the toggle, they'll out-stack us on yellows.",
+   "forUsDraft": true
+  },
+  "1940X": {
+   "play": {
+    "stack": 3
+   },
+   "forUsPartner": "Strong partner in quals.",
+   "forUsOpponent": "Probably picked by Carbon again in elims.",
+   "forUsDraft": true
+  },
+  "4613B": {
+   "risks": [
+    "breakdown",
+    "inconsistent"
+   ],
+   "forUsPartner": "Hard to predict. Good robot when it works.",
+   "forUsOpponent": "Hard to predict. Good robot when it works.",
+   "forUsDraft": true
+  },
+  "1831M": {
+   "flags": [
+    "judgingRival"
+   ],
+   "forUsPartner": "",
+   "forUsOpponent": "Main rival for Excellence and Design. Our interview and notebook need to be strong.",
+   "forUsDraft": true
+  },
+  "93601X": {
+   "flags": [
+    "judgingRival"
+   ],
+   "risks": [
+    "inconsistent"
+   ],
+   "forUsPartner": "Mid partner in quals.",
+   "forUsOpponent": "Rival for Innovate, which we won at States.",
+   "forUsDraft": true
+  },
+  "93601V": {
+   "flags": [
+    "flattered"
+   ],
+   "forUsPartner": "Their TC was mostly 93601Z, so expect a mid robot.",
+   "forUsOpponent": "Their TC was mostly 93601Z, so expect a mid robot.",
+   "forUsDraft": true
+  },
+  "4613C": {
+   "risks": [
+    "noAuton"
+   ],
+   "forUsPartner": "Give them a simple job like parking.",
+   "forUsOpponent": "Low threat.",
+   "forUsDraft": true
+  },
+  "79419D": {
+   "risks": [
+    "noAuton"
+   ],
+   "forUsPartner": "Scout them early.",
+   "forUsOpponent": "We should win auton against them.",
+   "forUsDraft": true
+  },
+  "4613G": {
+   "forUsPartner": "Good scorer as a partner.",
+   "forUsOpponent": "We can probably beat them in auton (12 pts plus the tiebreaker).",
+   "forUsDraft": true
+  },
+  "32119A": {
+   "forUsPartner": "",
+   "forUsOpponent": "About the level we need to beat to make the top 8.",
+   "forUsDraft": true
+  },
+  "4613Y": {
+   "forUsPartner": "Good partner, about the same level as Northern Lights.",
+   "forUsOpponent": "We can probably win auton against them (18 programming).",
+   "forUsDraft": true
+  },
+  "4613E": {
+   "forUsPartner": "Good partner, probably better than their record suggests.",
+   "forUsOpponent": "",
+   "forUsDraft": true
+  },
+  "4613R": {
+   "forUsPartner": "Fast, consistent driver.",
+   "forUsOpponent": "A real threat for Skills Champ.",
+   "forUsDraft": true
+  },
+  "62345A": {
+   "forUsPartner": "Decent partner.",
+   "forUsOpponent": "Beatable if we keep our toggle.",
+   "forUsDraft": true
+  },
+  "79419X": {
+   "forUsPartner": "Unknown. Scout them in the first few quals.",
+   "forUsOpponent": "Unknown. Scout them in the first few quals.",
+   "forUsDraft": true
+  },
+  "3477E": {
+   "forUsPartner": "",
+   "forUsOpponent": "About our level. A team we should expect to beat.",
+   "forUsDraft": true
+  },
+  "1940D": {
+   "forUsPartner": "Lower half of the field on current form.",
+   "forUsOpponent": "Lower half of the field on current form.",
+   "forUsDraft": true
+  },
+  "65100A": {
+   "forUsPartner": "Mid partner. Can score when things go right.",
+   "forUsOpponent": "",
+   "forUsDraft": true
+  },
+  "1831N": {
+   "forUsPartner": "",
+   "forUsOpponent": "Lower half of the field. A team we want to beat.",
+   "forUsDraft": true
+  },
+  "96498C": {
+   "forUsPartner": "",
+   "forUsOpponent": "Low threat. We should beat them on auton and skills.",
+   "forUsDraft": true
+  },
+  "1831K": {
+   "forUsPartner": "",
+   "forUsOpponent": "Low threat in matches.",
+   "forUsDraft": true
+  },
+  "91123A": {
+   "forUsPartner": "",
+   "forUsOpponent": "Low threat in matches.",
+   "forUsDraft": true
+  },
+  "97230G": {
+   "forUsPartner": "Give them a simple job like parking by our toggle.",
+   "forUsOpponent": "Low threat.",
+   "forUsDraft": true
+  }
  },
  "photos": {}
 }
